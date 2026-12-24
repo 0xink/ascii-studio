@@ -15,10 +15,6 @@ Turns video, images or your webcam into ASCII, in the browser. Nothing gets uplo
 - **`Ctrl+K`:** every control from the keyboard. `glow 2` just works
 
 ## How it works
-```mermaid
-flowchart LR
-  A[video / image / webcam] --> B[downsample] --> C[filters] --> D[pick a glyph per cell] --> E[WebGL2: draw + effects] --> F[screen / export]
-```
 The fun part is **shape matching**: instead of picking a character by brightness alone, it compares where the
 ink sits inside each character with where the light sits inside each cell. So a diagonal edge gets a `/`, not
 just "something medium grey".
