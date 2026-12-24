@@ -1,5 +1,9 @@
 # ascii-studio
 
+[![CI](https://github.com/0xink/ascii-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/0xink/ascii-studio/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/0xink/ascii-studio?color=555)](LICENSE)
+[![Live demo](https://img.shields.io/badge/live_demo-try_it-555)](https://0xink.github.io/ascii-studio/)
+
 ![ascii-studio](docs/demo.gif)
 
 Turns video, images or your webcam into ASCII, in the browser. Nothing gets uploaded.
