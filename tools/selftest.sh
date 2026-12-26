@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Headless smoke test: serves the app, opens it in headless Firefox with ?selftest, collects
-# PNG snapshots + log.json (+ exports with EXPORTS=1) into $1 (default: a temp dir).
+# PNG snapshots and log.json (plus exports when the query has exports=1) into $1 (default: a temp dir).
 #   tools/selftest.sh [outdir] [query]     e.g. tools/selftest.sh /tmp/st "clip=testsrc2.mp4&exports=1"
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -22,4 +22,4 @@ firefox --headless --no-remote --profile "$PROFILE" --window-size 1600,1000 "htt
 for _ in $(seq 1 ${TIMEOUT:-240}); do [[ -f "$OUT/done" ]] && break; sleep 1; done
 [[ -f "$OUT/done" ]] || { echo "TIMEOUT — see $OUT/firefox.log"; exit 1; }
 echo "results in $OUT"
-python3 -c "import json,sys; d=json.load(open('$OUT/log.json')); print('ok' if d['ok'] else 'FAILED'); [print(' ERR', e[:400]) for e in d['errors']]; [print(' ', c) for c in d['cases'] if c['name'].startswith(('video','preset-W'))]"
+python3 -c "import json,sys; d=json.load(open('$OUT/log.json')); print('ok' if d['ok'] else 'FAILED'); [print(' ERR', e[:400]) for e in d['errors']]; [print(' ', c) for c in d['cases'] if c['name'].startswith(('export','preset-W'))]"

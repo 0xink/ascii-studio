@@ -181,7 +181,6 @@ export class Renderer {
       bind('uTex', cur.tex);
       gl.uniform1i(u.uPaper, paper ? 1 : 0);
       gl.uniform2f(u.uSize, W, H);
-      gl.uniform2f(u.uOut, W, H);
       gl.uniform1f(u.uCurv, s.curvature);
       gl.uniform1f(u.uVignette, s.vignette);
       gl.uniform1f(u.uChroma, s.chroma);

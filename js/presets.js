@@ -1,4 +1,4 @@
-// Built-in looks + user presets (localStorage) + JSON import/export.
+// Built-in looks and user presets (localStorage).
 import { DEFAULTS, sanitize } from './state.js';
 
 export const BUILTIN = {

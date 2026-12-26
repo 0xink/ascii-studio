@@ -112,8 +112,9 @@ export function makeColorizer(s) {
       };
     }
     case 'gradient': case 'duotone': case 'tritone': {
-      const stops = s.colorMode === 'gradient' ? gradientStops(paletteFor(s))
-        : (s.colorMode === 'duotone' ? [s.c1, s.c3] : [s.c1, s.c2, s.c3]).map((h) => hexToRgb(h).map((v) => v / 255));
+      const unit = (hex) => hexToRgb(hex).map((v) => v / 255);
+      const picked = s.colorMode === 'duotone' ? [s.c1, s.c3] : [s.c1, s.c2, s.c3];
+      const stops = s.colorMode === 'gradient' ? gradientStops(paletteFor(s)) : picked.map(unit);
       return (r, g, b, t, _x, _y, out, oi) => { sampleGradient(stops, ft(t), tmp); put(out, oi, tmp[0], tmp[1], tmp[2]); };
     }
     case 'tint': {
@@ -124,7 +125,7 @@ export function makeColorizer(s) {
   return (r, g, b, t, x, y, out, oi) => put(out, oi, r, g, b);
 }
 
-/** k-means (Oklab-free, plain RGB with k-means++ seeding) palette extraction from RGB float arrays. */
+/** k-means palette extraction from RGB float arrays, in plain RGB with k-means++ seeding. */
 export function extractPalette(R, G, B, k = 6, samples = 4000) {
   const n = R.length;
   const pts = [];

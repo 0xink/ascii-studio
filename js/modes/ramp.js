@@ -12,7 +12,10 @@ export default {
     const levels = ramp.length;
     const field = (state.field = cellField(img, cols, rows, sx, sy, state.field));
     const q = (state.q = quantize(field, cols, rows, levels, s.dither, s.ditherStrength, state.q));
-    applyHysteresis(state, 'prevQ', field, levels, q, levels - 1, s.dither === 'none' || s.dither.startsWith('bayer') || s.dither === 'r2' || s.dither === 'ign' ? s.hysteresis : 0);
+    // hysteresis needs thresholds that stay put between frames: no error diffusion, no noise
+    const steady = ['none', 'r2', 'ign'].includes(s.dither) || s.dither.startsWith('bayer');
+    const hysteresis = steady ? s.hysteresis : 0;
+    applyHysteresis(state, 'prevQ', field, levels, q, levels - 1, hysteresis);
     const a = [0, 0, 0, 0];
     for (let y = 0, i = 0; y < rows; y++) for (let x = 0; x < cols; x++, i++) {
       cellAvg(img, x, y, sx, sy, a);

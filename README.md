@@ -13,10 +13,10 @@ Turns video, images or your webcam into ASCII, in the browser. Nothing gets uplo
 ![The studio](docs/studio.png)
 
 ## What it does
-- **11 ways to draw:** classic ramp, shape-matched glyphs, edges, braille, blocks, halftone, hatching, matrix rain and more
+- **10 ways to draw:** classic ramp, shape-matched glyphs, edges, braille, blocks, halftone, hatching, matrix rain and more
 - **Colour:** mono, 24-bit, palettes, duotone. Glow, CRT curve, scanlines and grain on the GPU
 - **Export:** PNG, GIF, video, or copy as text, ANSI or HTML
-- **`Ctrl+K`:** every control from the keyboard. `glow 2` just works
+- **`Ctrl+K`:** every control from the keyboard. type `glow 2` to set a value
 
 ## How it works
 The fun part is **shape matching**: instead of picking a character by brightness alone, it compares where the

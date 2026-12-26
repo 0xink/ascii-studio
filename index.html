@@ -57,17 +57,17 @@
       <div id="hud"></div>
     </div>
     <div id="transport">
-      <button id="play" class="btn icon" title="Play / pause (Space)">▶</button>
-      <button id="stepBack" class="btn icon" title="Previous frame (←)">⏮</button>
-      <button id="stepFwd" class="btn icon" title="Next frame (→)">⏭</button>
+      <button id="play" class="btn icon" title="Play / pause (Space)" aria-label="Play or pause"></button>
+      <button id="stepBack" class="btn icon" title="Previous frame (←)" aria-label="Previous frame"></button>
+      <button id="stepFwd" class="btn icon" title="Next frame (→)" aria-label="Next frame"></button>
       <div id="timeline">
           <input id="scrub" type="range" min="0" max="1" step="0.001" value="0">
       </div>
       <span id="time">0:00.00 / 0:00.00</span>
-      <button id="mute" class="btn" title="Toggle audio">🔇</button>
+      <button id="mute" class="btn icon" title="Toggle audio" aria-label="Toggle audio"></button>
       <label class="chk" title="A/B split view (B)"><input id="split" type="checkbox"> A/B</label>
       <select id="splitView" class="btn" title="What the A side shows"><option value="orig">Original</option><option value="filtered">Filtered</option></select>
-      <label class="chk" title="Show performance HUD"><input id="hudToggle" type="checkbox" checked> HUD</label>
+      <label class="chk" title="Show performance HUD"><input id="hudToggle" type="checkbox"> HUD</label>
     </div>
   </section>
 

@@ -3,7 +3,7 @@
 //   show?: (s) => bool }  (show hides the control when it doesn't apply).
 
 export const MODES = {
-  ramp: 'Classic ramp (+ dithering)',
+  ramp: 'Classic ramp',
   edge: 'Edge / directional',
   shape: 'Shape-matched glyphs',
   mosaic: 'Mosaic / pixel',
@@ -71,7 +71,7 @@ export const PALETTES = {
 export const MONO_FONTS = ['monospace', 'JetBrainsMono Nerd Font Mono', 'Adwaita Mono', 'DejaVu Sans Mono', 'JetBrains Mono', 'Fira Code', 'Hack',
   'Source Code Pro', 'Noto Sans Mono', 'Liberation Mono', 'Ubuntu Mono', 'Iosevka', 'Cascadia Code', 'IBM Plex Mono'];
 
-const opt = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'string' ? v : k]));
+const named = (table, label) => Object.fromEntries(Object.keys(table).map((k) => [k, label(k)]));
 const is = (key, ...vals) => (s) => vals.includes(s[key]);
 
 export const SCHEMA = [
@@ -107,7 +107,7 @@ export const SCHEMA = [
   ]},
   { group: 'Output mode', controls: [
     { key: 'mode', label: 'Mode', type: 'select', options: MODES, default: 'ramp' },
-    { key: 'ramp', label: 'Character ramp', type: 'select', options: opt(Object.fromEntries(Object.keys(RAMPS).map((k) => [k, k === 'custom' ? 'Custom…' : `${k}  ${RAMPS[k].trim().slice(0, 14)}`]))), default: 'standard', show: is('mode', 'ramp', 'edge') },
+    { key: 'ramp', label: 'Character ramp', type: 'select', options: named(RAMPS, (k) => (k === 'custom' ? 'Custom…' : k)), default: 'standard', show: is('mode', 'ramp', 'edge') },
     { key: 'customRamp', label: 'Custom ramp', type: 'text', default: ' .oO@', show: (s) => s.ramp === 'custom' && ['ramp', 'edge'].includes(s.mode) },
     { key: 'sortRamp', label: 'Sort ramp by measured ink', type: 'check', default: false, show: is('mode', 'ramp', 'edge') },
     { key: 'dither', label: 'Dithering', type: 'select', options: DITHERS, default: 'none', show: is('mode', 'ramp', 'braille', 'quadrant', 'halfblock', 'halftone', 'hatch') },
@@ -136,7 +136,7 @@ export const SCHEMA = [
     { key: 'c2', label: 'Mid colour', type: 'color', default: '#e0457b', show: is('colorMode', 'tritone') },
     { key: 'c3', label: 'Highlight colour', type: 'color', default: '#ffe9a3', show: is('colorMode', 'duotone', 'tritone') },
     { key: 'tintColor', label: 'Tint colour', type: 'color', default: '#39ff88', show: is('colorMode', 'tint') },
-    { key: 'palette', label: 'Palette', type: 'select', options: opt(Object.fromEntries(Object.keys(PALETTES).map((k) => [k, k === 'custom' ? 'Custom / extracted…' : k]))), default: 'phosphor', show: is('colorMode', 'palette', 'gradient') },
+    { key: 'palette', label: 'Palette', type: 'select', options: named(PALETTES, (k) => (k === 'custom' ? 'Custom / extracted…' : k)), default: 'phosphor', show: is('colorMode', 'palette', 'gradient') },
     { key: 'customPalette', label: 'Custom palette (hex)', type: 'text', default: '#000000 #ff0055 #00ffcc #ffffff', show: (s) => s.palette === 'custom' && ['palette', 'gradient'].includes(s.colorMode) },
     { key: 'paletteDither', label: 'Dither colours', type: 'check', default: false, show: is('colorMode', 'palette') },
     { key: 'colorSat', label: 'Colour saturation', type: 'range', min: 0, max: 3, step: 0.01, default: 1, show: is('colorMode', 'original', 'palette') },
@@ -190,9 +190,6 @@ export function sanitize(obj) {
   }
   return out;
 }
-
-// Which settings require rebuilding the glyph atlas
-export const ATLAS_KEYS = ['cellW', 'cellH', 'font', 'fontScale', 'bold', 'mode', 'ramp', 'customRamp', 'shapeSet', 'matrixChars', 'blockRes', 'hatchScale'];
 
 /** What a first-time visitor sees and what Reset returns to: the 'Default' preset. */
 export const START = { ...DEFAULTS, sortRamp: true };

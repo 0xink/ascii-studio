@@ -66,7 +66,7 @@ export class Preprocessor {
 
     const L = this.L;
     for (let i = 0; i < n; i++) L[i] = luma(R[i], G[i], B[i]);
-    return { R, G, B, L, w, h, gx: this.gx, gy: this.gy };
+    return { R, G, B, L, w, h };
   }
 
   alloc(n) {

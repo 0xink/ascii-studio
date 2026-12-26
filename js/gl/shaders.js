@@ -119,13 +119,13 @@ void main() {
 export const FINAL_FS = `#version 300 es
 precision highp float;
 uniform sampler2D uTex;
-uniform vec2 uSize, uOut;
+uniform vec2 uSize;
 uniform float uCurv, uVignette, uChroma, uScan, uScanPeriod, uGrain, uFlicker, uTime;
 uniform bool uPaper;
 out vec4 outColor;
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 void main() {
-  vec2 uv = gl_FragCoord.xy / uOut;
+  vec2 uv = gl_FragCoord.xy / uSize;
   vec2 cc = uv * 2.0 - 1.0;
   if (uCurv > 0.0) {
     vec2 off = cc.yx * cc.yx * uCurv;

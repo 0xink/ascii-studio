@@ -1,4 +1,19 @@
-// Input sources: video file, still image, webcam. Trim in/out and frame-accurate seeking.
+// Input sources: video file, still image, webcam. Plus frame-accurate seeking for exports.
+
+function decodeVideo(video, url) {
+  return new Promise((resolve, reject) => {
+    video.onloadeddata = () => resolve();
+    video.onerror = () => reject(new Error('Could not decode this video in the browser (try H.264/VP9/AV1 in MP4/WebM)'));
+    video.src = url;
+  });
+}
+
+async function decodeImage(url) {
+  const img = new Image();
+  img.src = url;
+  await img.decode().catch(() => { throw new Error('Could not read this image'); });
+  return img;
+}
 
 export class Source {
   constructor(video) {
@@ -7,27 +22,29 @@ export class Source {
     this.el = null;              // element to sample from
     this.url = null;
     this.name = '';
-    this.inPoint = 0;
-    this.outPoint = 0;
     this.stream = null;
   }
 
   get duration() { return this.kind === 'video' ? this.video.duration || 0 : 0; }
-  get seekable() { return this.kind === 'video'; }
-  get trimIn() { return this.inPoint; }
-  get trimOut() { return this.outPoint || this.duration; }
 
   stopWebcam() {
     if (this.stream) { this.stream.getTracks().forEach((t) => t.stop()); this.stream = null; this.video.srcObject = null; }
   }
 
+  /** Opens a picked file. If the browser cannot read it, whatever was showing stays. */
   async loadFile(file) {
-    this.stopWebcam();
-    if (this.url) URL.revokeObjectURL(this.url);
-    this.url = URL.createObjectURL(file);
+    const url = URL.createObjectURL(file);
+    const isImage = file.type.startsWith('image/');
+    try {
+      await (isImage ? decodeImage(url) : decodeVideo(document.createElement('video'), url));
+    } catch (error) {
+      URL.revokeObjectURL(url);
+      throw error;
+    }
     this.name = file.name.replace(/\.[^.]+$/, '');
-    if (file.type.startsWith('image/')) return this.loadImage(this.url);
-    return this.loadVideo(this.url);
+    await (isImage ? this.loadImage(url) : this.loadVideo(url));
+    if (this.url) URL.revokeObjectURL(this.url);
+    this.url = url;
   }
 
   async loadVideo(url, name) {
@@ -35,23 +52,16 @@ export class Source {
     if (name) this.name = name;
     const v = this.video;
     v.srcObject = null;
-    v.src = url;
-    v.loop = true; // a trimmed range is looped by the render loop instead
+    v.loop = true;
     v.playsInline = true;
-    await new Promise((res, rej) => {
-      v.onloadeddata = () => res();
-      v.onerror = () => rej(new Error('Could not decode this video in the browser (try H.264/VP9/AV1 in MP4/WebM)'));
-    });
+    await decodeVideo(v, url);
     this.kind = 'video';
     this.el = v;
-    this.inPoint = 0;
-    this.outPoint = 0;
   }
 
   async loadImage(url) {
-    const img = new Image();
-    img.src = url;
-    await img.decode();
+    const img = await decodeImage(url);
+    this.stopWebcam();
     this.video.pause();
     this.kind = 'image';
     this.el = img;

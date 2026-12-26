@@ -32,16 +32,14 @@ export function cellField(img, cols, rows, sx, sy, out) {
   return out;
 }
 
-export function setRGB(arr, i, r, g, b, a = 255) { arr[i * 4] = r; arr[i * 4 + 1] = g; arr[i * 4 + 2] = b; arr[i * 4 + 3] = a; }
-
-/** Ramp codepoints for ramp/edge modes, optionally sorted by measured ink coverage. */
+/** The chosen ramp as codepoints, never fewer than two. */
 export function rampCps(s) {
-  const RAMPS_STR = s._rampStr; // filled in by pipeline from state.RAMPS
-  let arr = cps(RAMPS_STR);
+  let arr = cps(s._rampStr); // filled in by the pipeline from state.RAMPS
   if (arr.length < 2) arr = cps(' @');
   return arr;
 }
 
+/** The ramp ordered by how much ink each glyph really has, if sorting is on. */
 export function sortedRamp(s, atlas) {
   const arr = rampCps(s);
   if (!s.sortRamp) return arr;
