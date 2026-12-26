@@ -107,3 +107,48 @@ input[type=checkbox] { accent-color: var(--accent); }
 #advanced > summary::before { content: "+ "; }
 #advanced[open] > summary::before { content: "- "; }
 #advanced[open] > summary { margin-bottom: 6px; border-bottom: 1px solid var(--line); }
+
+.brand { white-space: nowrap; }
+/* menus longer than a short screen scroll instead of running off it */
+.ui-pop { max-height: calc(100dvh - 90px); overflow-y: auto; }
+.ui-pop > * { flex: none; }
+#splitter { touch-action: none; }
+
+@media (pointer: coarse) {
+  #topbar .btn, #transport .btn, #panel .btn, .ctl select { min-height: 36px; }
+  .ctl select, .ctl input[type=text], #preset { font-size: 16px; } /* smaller text makes iOS zoom in on focus */
+  input[type=range] { height: 28px; }
+  .chk { min-height: 36px; }
+  .chk input[type=checkbox], .ctl input[type=checkbox] { width: 20px; height: 20px; }
+  #splitter { width: 32px; margin-left: -16px; }
+  #splitter span { left: 15px; }
+  kbd, splash-screen p:has(kbd) { display: none; }
+}
+/* upright phones and narrow windows: picture on top, controls underneath */
+@media (max-width: 760px) and (min-height: 501px), (max-width: 559px) {
+  #topbar { flex-wrap: wrap; }
+  .brand { flex-basis: 100%; }
+  main { flex-direction: column; }
+  #stage { flex: 0 0 46%; min-height: 0; }
+  #panel { width: auto; flex: 1; min-height: 0; border-left: 0; border-top: 1px solid var(--line); }
+  #transport { padding: 6px 8px; }
+  #timeline { min-width: 80px; }
+  #stepBack, #stepFwd, #time, #hud, .chk:has(#hudToggle) { display: none; }
+}
+/* phones on their side: keep two columns, shrink everything around the picture */
+@media (max-height: 500px) and (min-width: 560px) and (pointer: coarse) {
+  #topbar { padding: 4px 8px; }
+  #viewport { padding: 4px; }
+  #transport { flex-wrap: nowrap; padding: 4px 8px; overflow-x: auto; }
+  #timeline { min-width: 80px; }
+  #stepBack, #stepFwd, #time, #hud, .chk:has(#hudToggle) { display: none; }
+  #panel { width: 270px; }
+}
+/* narrow panels: the name sits above its control, so neither gets cut off */
+@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
+  .ctl, .ctl-select, .ctl-text, .ctl-color { grid-template-columns: 1fr 44px; row-gap: 2px; }
+  .ctl .name { grid-column: 1 / -1; }
+  .ctl-select > :not(.name), .ctl-text > :not(.name), .ctl-color > :not(.name) { grid-column: 1 / -1; }
+  .panel-tools { flex-wrap: wrap; }
+  .panel-tools .btn { flex: 1 1 auto; white-space: nowrap; }
+}

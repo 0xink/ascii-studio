@@ -196,6 +196,7 @@ $('hudToggle').onchange = () => { if (!$('hudToggle').checked) $('hud').textCont
   let drag = false;
   sp.addEventListener('pointerdown', (e) => { drag = true; sp.setPointerCapture(e.pointerId); });
   sp.addEventListener('pointerup', () => (drag = false));
+  sp.addEventListener('pointercancel', () => (drag = false));
   sp.addEventListener('pointermove', (e) => {
     if (!drag) return;
     const r = $('frame').getBoundingClientRect();
@@ -257,13 +258,17 @@ function processNow(blend) {
   app.result = pipe.process(src.el, view(), blend);
   return app.result;
 }
+let demoDrawn = -Infinity;
 function tick(ts) {
   requestAnimationFrame(tick);
   if (app.exporting || !renderer) return;
   const dt = Math.min(250, ts - (app.lastTs || ts));
   app.lastTs = ts;
   try {
-    if (src.kind === 'demo') { drawDemo(ts / 1000); app.needProcess = true; }
+    if (src.kind === 'demo') {
+      // the stand-in plasma is not worth a phone's battery at full rate
+      if (ts - demoDrawn > (matchMedia('(pointer: coarse)').matches ? 66 : 0)) { demoDrawn = ts; drawDemo(ts / 1000); app.needProcess = true; }
+    }
     else if (src.kind === 'video') {
       if (!video.paused && (src.outPoint || src.inPoint) && (video.currentTime >= src.trimOut || video.currentTime < src.trimIn - 0.05)) video.currentTime = src.trimIn;
       if (!video.paused && !src.outPoint && video.ended) { video.currentTime = src.trimIn; video.play(); }
