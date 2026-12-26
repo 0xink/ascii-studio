@@ -72,7 +72,6 @@ export default {
           lut[key] = g;
         }
         grid.glyph[i] = g;
-        grid.tone[i] = a[3];
         colorize(a[0], a[1], a[2], a[3], x, y, grid.fg, i * 4);
         grid.fg[i * 4 + 3] = 255;
       }

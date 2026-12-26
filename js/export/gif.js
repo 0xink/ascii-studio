@@ -13,7 +13,7 @@ export class GifWriter {
     this.ctx = this.canvas.getContext('2d', { willReadFrequently: true });
     this.palette = null;
   }
-  add(srcCanvas) {
+  add(srcCanvas, slots = 1) {
     const { ctx, w, h } = this;
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
@@ -22,7 +22,7 @@ export class GifWriter {
     // one palette per frame keeps colour modes accurate; GIF allows 256 colours
     const palette = quantize(data, 256);
     const index = applyPalette(data, palette);
-    this.enc.writeFrame(index, w, h, { palette, delay: this.delay });
+    this.enc.writeFrame(index, w, h, { palette, delay: this.delay * slots });
   }
   blob() {
     this.enc.finish();

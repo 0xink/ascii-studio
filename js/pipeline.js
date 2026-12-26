@@ -65,8 +65,10 @@ export function drawScaled(ctx, src, [sx, sy, sw, sh], dx, dy, dw, dh, scratch) 
     const c = scratch[step % 2];
     const nw = Math.max(1, Math.round(cw / 2));
     const nh = Math.max(1, Math.round(ch / 2));
-    if (c.width < nw) c.width = nw;
-    if (c.height < nh) c.height = nh;
+    // sizing also wipes the reused canvas. It must fit exactly, or the smoothing of the next
+    // step blends the edges with the empty space around them
+    c.width = nw;
+    c.height = nh;
     const g = c.getContext('2d');
     g.imageSmoothingEnabled = true;
     g.imageSmoothingQuality = 'high';
@@ -91,14 +93,12 @@ export class Pipeline {
     this.pre = new Preprocessor();
     this.modeState = {};
     this.lastMode = null;
-    this.frame = 0;
     this.timings = {};
   }
 
   reset() {
     this.pre.reset();
     this.modeState = {};
-    this.frame = 0;
   }
 
   /**
@@ -156,7 +156,6 @@ export class Pipeline {
         fg: new Uint8Array(n * 4),
         bg: new Uint8Array(n * 4),
         aux: new Uint8Array(n),
-        tone: new Float32Array(n),
       };
     }
     grid.bg.fill(0);
@@ -173,7 +172,6 @@ export class Pipeline {
       grid,
       colorize,
       state: this.modeState,
-      frame: this.frame++,
     });
 
     // background stage for cells the mode didn't give a bg colour

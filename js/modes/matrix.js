@@ -9,13 +9,11 @@ const SETS = {
   ascii: () => Array.from({ length: 94 }, (_, i) => 33 + i),
 };
 
-const trail0 = (s) => s.matrixTrail;
-
 export default {
   shape: 0,
   animated: true,
   sub: () => [1, 1],
-  charset: (s) => [32, ...(SETS[s.matrixChars] || SETS.kana)()],
+  charset: (s) => [32, ...SETS[s.matrixChars]()],
   render(c) {
     const { img, cols, rows, sx, sy, s, atlas, grid, colorize, state } = c;
     const n = cols * rows;
@@ -33,7 +31,7 @@ export default {
           state.drops[x].push({
             y: Math.random() * rows * 1.3,
             v: s.matrixSpeed * (0.4 + Math.random()),
-            len: trail0(s) * (0.5 + Math.random()),
+            len: s.matrixTrail * (0.5 + Math.random()),
           });
     }
     const { drops, glyphs, inten, head } = state;
@@ -79,7 +77,6 @@ export default {
       for (let x = 0; x < cols; x++, i++) {
         cellAvg(img, x, y, sx, sy, a);
         const t = inten[i] * (1 - vi + vi * Math.min(1, a[3] * 1.6));
-        grid.tone[i] = t;
         grid.glyph[i] = t > 0.02 ? glyphs[i] : 0;
         if (mono) {
           const hw = head[i] ? 0.75 : 0;

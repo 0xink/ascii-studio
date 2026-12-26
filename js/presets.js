@@ -181,6 +181,10 @@ export function userPresets() {
   }
 }
 export function saveUserPreset(name, settings) {
+  // the built-in one would always win, so the saved one could never be loaded
+  if (Object.hasOwn(BUILTIN, name)) {
+    throw new Error(`“${name}” is a built-in preset: pick another name`);
+  }
   const all = userPresets();
   all[name] = diff(settings);
   localStorage.setItem(KEY, JSON.stringify(all));
@@ -193,6 +197,16 @@ export function deleteUserPreset(name) {
 export function resolvePreset(name) {
   const p = BUILTIN[name] ?? userPresets()[name];
   return p ? sanitize({ ...DEFAULTS, ...p }) : null;
+}
+/** The settings in an exported file. Throws if the file holds something else. */
+export function parseSettings(text) {
+  const loaded = JSON.parse(text);
+  const keys = Object.keys(loaded);
+  // {} is fine: it is what exporting the defaults gives
+  if (keys.length && !keys.some((key) => Object.hasOwn(DEFAULTS, key))) {
+    throw new Error('there are no ascii-studio settings in it');
+  }
+  return { ...DEFAULTS, ...loaded };
 }
 /** Only the values that differ from defaults (compact JSON). */
 export function diff(settings) {

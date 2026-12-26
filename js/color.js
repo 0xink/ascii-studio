@@ -177,7 +177,6 @@ export function makeColorizer(s) {
       };
     }
   }
-  return (r, g, b, t, x, y, out, oi) => put(out, oi, r, g, b);
 }
 
 /** k-means palette extraction from RGB float arrays, in plain RGB with k-means++ seeding. */

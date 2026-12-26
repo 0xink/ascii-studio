@@ -1,5 +1,5 @@
 // Looks: presets, settings files, Randomize and palette extraction.
-import { DEFAULTS, START, MODES, COLOR_MODES, PALETTES, RAMPS, DITHERS } from './state.js';
+import { START, MODES, COLOR_MODES, PALETTES, RAMPS, DITHERS } from './state.js';
 import {
   BUILTIN,
   userPresets,
@@ -7,6 +7,7 @@ import {
   deleteUserPreset,
   resolvePreset,
   diff,
+  parseSettings,
 } from './presets.js';
 import { extractPalette } from './color.js';
 import { $, toast, download } from './dom.js';
@@ -40,7 +41,11 @@ export function initLooks({ settings, setSettings, renderer, pipe }) {
   $('savePreset').onclick = () => {
     const name = prompt('Preset name:');
     if (!name) return;
-    saveUserPreset(name, settings);
+    try {
+      saveUserPreset(name, settings);
+    } catch (error) {
+      return toast(error.message, true);
+    }
     fillPresets(name);
     toast(`Saved preset “${name}”`);
   };
@@ -61,10 +66,10 @@ export function initLooks({ settings, setSettings, renderer, pipe }) {
     const f = e.target.files[0];
     if (!f) return;
     try {
-      setSettings({ ...DEFAULTS, ...JSON.parse(await f.text()) });
+      setSettings(parseSettings(await f.text()));
       toast('Settings loaded');
     } catch (err) {
-      toast('Invalid JSON: ' + err.message, true);
+      toast('Could not load settings: ' + err.message, true);
     }
     e.target.value = '';
   };

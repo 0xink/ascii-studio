@@ -23,24 +23,33 @@ export function initExports({
 
   /** One frame as plain text, or with ANSI colour codes. */
   function frameText({ grid, atlas }, ansi) {
-    return gridToText(grid, atlas, { ansi, withBg: ansi && settings.bgMode === 'cell' });
+    // the light theme draws in dark ink, which needs its white paper along to stay readable
+    const withBg = ansi && (settings.bgMode === 'cell' || view() !== settings);
+    return gridToText(grid, atlas, { ansi, withBg });
+  }
+
+  // inert as well as covered, or Tab would still reach the controls behind the dialog
+  function lockPage(locked) {
+    $('modal').hidden = !locked;
+    for (const part of document.querySelectorAll('#topbar, main')) part.inert = locked;
   }
 
   function showProgress(title) {
-    $('modal').hidden = false;
+    lockPage(true);
     $('modalTitle').textContent = title;
     $('progress').value = 0;
     $('modalText').textContent = '';
   }
-  const hideProgress = () => ($('modal').hidden = true);
   $('cancelExport').onclick = () => (app.cancel = true);
 
   /**
-   * Draws every frame of the export and hands each to sink(result, seconds).
+   * Draws every frame of the export and hands each to sink(result, seconds, slots), where
+   * `slots` is how many frame times it lasts: more than one if a webcam outpaces the drawing.
    * A video is sought frame by frame, with an optional loop crossfade. Anything else is
-   * recorded for `liveSeconds`. Resolves to false if it was cancelled or failed.
+   * recorded for `liveSeconds`. `finish` runs last, while the page is still locked.
+   * Resolves to what `finish` returns, or false if it was cancelled or failed.
    */
-  async function renderFrames(title, fps, sink) {
+  async function renderFrames(title, fps, sink, finish = () => true) {
     if (!src.el) return false;
     app.exporting = true;
     app.cancel = false;
@@ -51,6 +60,7 @@ export function initExports({
     pipe.reset();
     renderer.resetHistory();
     const startedAt = performance.now();
+    let recordingFrom;
     try {
       const isVideo = src.kind === 'video';
       const seconds = isVideo ? src.duration : settings.liveSeconds;
@@ -61,7 +71,7 @@ export function initExports({
         : 0;
       const count = total - fade;
       const tail = fade ? await src.tailVideo() : null;
-      for (let k = 0; k < count; k++) {
+      for (let k = 0, slots = 1; k < count; k += slots) {
         if (app.cancel) throw new Error('cancelled');
         let blend;
         if (src.kind === 'video') {
@@ -73,21 +83,27 @@ export function initExports({
         } else if (src.kind === 'demo') {
           drawDemo(k / fps);
         } else if (src.kind === 'webcam') {
-          await new Promise((resolve) => setTimeout(resolve, 1000 / fps));
+          // wait until the frame is due, so the time spent drawing does not slow the recording
+          recordingFrom ??= performance.now();
+          const wait = recordingFrom + (k * 1000) / fps - performance.now();
+          await new Promise((resolve) => setTimeout(resolve, Math.max(0, wait)));
+          // the picture taken now stands for every frame time that has passed
+          const due = Math.floor(((performance.now() - recordingFrom) * fps) / 1000) + 1;
+          slots = Math.max(1, Math.min(count, due) - k);
         }
-        await sink(processNow(blend), k / fps);
-        if (k % 2 === 0 || k === count - 1) {
-          showCount(k + 1, count, startedAt);
+        await sink(processNow(blend), k / fps, slots);
+        if (src.kind === 'webcam' || k % 2 === 0 || k === count - 1) {
+          showCount(k + slots, count, startedAt);
           await new Promise((resolve) => setTimeout(resolve, 0)); // let the dialog repaint
         }
       }
-      return true;
+      return await finish();
     } catch (error) {
       if (error.message === 'cancelled') toast('Export cancelled');
       else fail(error);
       return false;
     } finally {
-      hideProgress();
+      lockPage(false);
       app.exporting = false;
       pipe.reset();
       renderer.resetHistory();
@@ -112,8 +128,8 @@ export function initExports({
   async function makeFrames() {
     const fps = settings.exportFps;
     const writer = new FramesWriter(fps);
-    const done = await renderFrames('Exporting .frames…', fps, (result) => {
-      writer.add(frameText(result, settings.framesAnsi));
+    const done = await renderFrames('Exporting .frames…', fps, (result, _time, slots) => {
+      writer.add(frameText(result, settings.framesAnsi), slots);
     });
     return done ? { blob: writer.blob(), count: writer.count } : null;
   }
@@ -121,14 +137,14 @@ export function initExports({
   async function makeGif() {
     const { GifWriter } = await import('./export/gif.js');
     let writer;
-    const done = await renderFrames('Exporting GIF…', settings.gifFps, (result, time) => {
+    const done = await renderFrames('Exporting GIF…', settings.gifFps, (result, time, slots) => {
       drawFrame(result, time);
       if (!writer) {
         const [width, height] = renderer.size;
         const scaled = (length) => Math.max(2, Math.round(length * settings.gifScale));
         writer = new GifWriter(scaled(width), scaled(height), settings.gifFps);
       }
-      writer.add(out);
+      writer.add(out, slots);
     });
     return done && writer ? { blob: writer.blob() } : null;
   }
@@ -148,23 +164,41 @@ export function initExports({
     };
     let writer;
     const title = `Exporting ${format.toUpperCase()}…`;
-    const done = await renderFrames(title, fps, async (result, time) => {
+    const addFrame = async (result, time, slots) => {
       drawFrame(result, time);
       writer ||= await openWriter();
-      await writer.add(out);
+      await writer.add(out, slots);
+    };
+    const blob = await renderFrames(title, fps, addFrame, () => {
+      showProgress('Finalizing…');
+      return writer.finish();
     });
-    if (!done || !writer) {
+    if (!blob) {
       await writer?.cancel();
       return null;
     }
-    showProgress('Finalizing…');
-    try {
-      const blob = await writer.finish();
-      return { blob, format, codec: writer.codec, width: writer.width, height: writer.height };
-    } finally {
-      hideProgress();
-    }
+    return { blob, format, codec: writer.codec, width: writer.width, height: writer.height };
   }
+
+  // one export at a time: they share the video, the canvas and the dialog
+  let busy = false;
+  const alone = (make) => async () => {
+    if (busy) {
+      toast('An export is already running', true);
+      return null;
+    }
+    busy = true;
+    try {
+      return await make();
+    } finally {
+      busy = false;
+    }
+  };
+  const makers = {
+    makeFrames: alone(makeFrames),
+    makeGif: alone(makeGif),
+    makeVideo: alone(makeVideo),
+  };
 
   $('exportPng').onclick = async () => {
     if (!app.result) return;
@@ -183,7 +217,7 @@ export function initExports({
   };
   $('copyHtml').onclick = async () => {
     if (!app.result) return;
-    const html = gridToHTML(app.result.grid, app.result.atlas, settings);
+    const html = gridToHTML(app.result.grid, app.result.atlas, view());
     const as = (type) => new Blob([html], { type });
     try {
       const item = new ClipboardItem({
@@ -197,21 +231,21 @@ export function initExports({
     toast('Frame copied as HTML');
   };
   $('exportFrames').onclick = async () => {
-    const frames = await makeFrames();
+    const frames = await makers.makeFrames();
     if (!frames) return;
     download(frames.blob, baseName() + '.frames');
     toast(`${frames.count} frames exported as ${baseName()}.frames`);
   };
   $('exportGif').onclick = async () => {
-    const gif = await makeGif();
+    const gif = await makers.makeGif();
     if (gif) download(gif.blob, baseName() + '.gif');
   };
   $('exportVideo').onclick = async () => {
-    const clip = await makeVideo();
+    const clip = await makers.makeVideo();
     if (!clip) return;
     download(clip.blob, `${baseName()}.${clip.format}`);
     toast(`Video exported (${clip.codec}, ${clip.width}×${clip.height})`);
   };
 
-  return { makeFrames, makeGif, makeVideo };
+  return makers;
 }

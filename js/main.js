@@ -6,7 +6,7 @@ import { Renderer } from './gl/renderer.js';
 import { Source } from './source.js';
 import { diff } from './presets.js';
 import { demo, drawDemo } from './demo.js';
-import { $, showError } from './dom.js';
+import { $, showError, toast } from './dom.js';
 import { icon } from './icons.js';
 import { shortcut } from './keys.js';
 import { initLooks } from './looks.js';
@@ -59,11 +59,12 @@ const app = {
   exporting: false,
   cancel: false,
   split: 0.5, // share of the picture showing the A side
+  // frame counting for the HUD and animated modes
   fps: 0,
   frames: 0,
   fpsT: 0,
   animAcc: 0,
-  lastTs: 0, // frame counting for the HUD and animated modes
+  lastTs: 0,
   error: null,
 };
 function createRenderer() {
@@ -138,6 +139,7 @@ window.addEventListener('error', (e) => fail(e.error || e.message));
 window.addEventListener('unhandledrejection', (e) => fail(e.reason));
 
 async function openFile(file) {
+  if (app.exporting) return toast('Finish or cancel the export first', true);
   try {
     await src.loadFile(file);
     afterLoad();
@@ -153,6 +155,7 @@ function afterLoad() {
   app.lastVideoTime = -1;
   if (src.kind === 'video') video.play().catch(() => {});
   updatePlayButton();
+  updateVideoControls();
   updateWebcamButton();
 }
 $('file').onchange = $('splashFile').onchange = (e) => {
@@ -219,6 +222,11 @@ function step(dir) {
 $('play').onclick = togglePlay;
 $('stepBack').onclick = () => step(-1);
 $('stepFwd').onclick = () => step(1);
+// the timeline follows the video except while it is being dragged
+let scrubbing = false;
+$('scrub').onpointerdown = () => (scrubbing = true);
+window.addEventListener('pointerup', () => (scrubbing = false));
+window.addEventListener('pointercancel', () => (scrubbing = false));
 $('scrub').oninput = () => {
   if (src.kind === 'video') video.currentTime = $('scrub').value * src.duration;
 };
@@ -231,13 +239,19 @@ $('mute').onclick = () => {
 };
 $('stepBack').innerHTML = icon('back');
 $('stepFwd').innerHTML = icon('forward');
+function updateVideoControls() {
+  for (const id of ['play', 'stepBack', 'stepFwd', 'scrub', 'mute']) {
+    $(id).disabled = src.kind !== 'video';
+  }
+}
 updatePlayButton();
+updateVideoControls();
 updateMuteButton();
 video.onplay = video.onpause = updatePlayButton;
 function updateTransport() {
   const d = src.duration;
   if (src.kind === 'video' && d) {
-    if (document.activeElement !== $('scrub')) $('scrub').value = video.currentTime / d;
+    if (!scrubbing) $('scrub').value = video.currentTime / d;
     $('time').textContent = `${fmtTime(video.currentTime)} / ${fmtTime(d)}`;
   } else {
     $('time').textContent = src.kind === 'none' ? '—' : src.kind;
@@ -326,7 +340,7 @@ function tick(ts) {
     if (app.needRender && app.result) {
       const r0 = performance.now();
       renderer.render({ ...app.result, s: view(), time: ts / 1000 });
-      app.gpuMs = performance.now() - r0;
+      app.drawMs = performance.now() - r0;
       app.needRender = false;
       layoutFrame();
       if ($('split').checked) drawSplit();
@@ -344,7 +358,7 @@ function tick(ts) {
         const spent = `sample ${ms(t.sample)}  filter ${ms(t.filter)}  mode ${ms(t.mode)}`;
         $('hud').textContent =
           `${app.fps.toFixed(0)} fps  grid ${g.cols}×${g.rows}  out ${W}×${H}\n` +
-          `${spent}  gpu ${ms(app.gpuMs || 0)} ms`;
+          `${spent}  draw ${ms(app.drawMs || 0)} ms`;
       }
     }
     updateTransport();
@@ -386,9 +400,10 @@ const actions = {
     document.fullscreenElement ? document.exitFullscreen() : $('viewport').requestFullscreen(),
 };
 document.addEventListener('keydown', (e) => {
-  if (document.querySelector('splash-screen, dialog[open]') || e.ctrlKey || e.metaKey || e.altKey)
-    return;
-  const action = shortcut(e.key, e.target);
+  if (app.exporting || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (document.querySelector('splash-screen, dialog[open]')) return;
+  // the control itself, even when it sits inside a component's shadow root
+  const action = shortcut(e.key, e.composedPath()[0]);
   if (!action) return;
   e.preventDefault();
   actions[action]();
@@ -418,7 +433,7 @@ document.querySelector('splash-screen')?.addEventListener('enter', () => {
       { duration: 420, delay: 220, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' },
     );
 });
-initCommands({ ui, src, layoutFrame });
+initCommands({ app, ui, src, togglePanel: actions.panel });
 
 // tools/selftest.sh drives the app through this
 if (new URLSearchParams(location.search).has('selftest'))

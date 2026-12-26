@@ -63,8 +63,8 @@ const KERNELS = {
   ],
 };
 
-/** Threshold in [0,1) for ordered/noise methods, or -1 for error diffusion / none. */
-export function thresholdFn(method, frame = 0) {
+/** Threshold in [0,1) for ordered/noise methods, or null for error diffusion / none. */
+export function thresholdFn(method) {
   if (BAYER[method]) {
     const [n, m] = BAYER[method];
     return (x, y) => m[(y % n) * n + (x % n)];

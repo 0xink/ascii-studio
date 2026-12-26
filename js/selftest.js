@@ -53,7 +53,7 @@ async function snapshot(studio, log, name, settings) {
     grid: `${result.grid.cols}x${result.grid.rows}`,
     px: renderer.size.join('x'),
     cpuMs: +(processedAt - startedAt).toFixed(1),
-    gpuMs: +(renderedAt - processedAt).toFixed(1),
+    drawMs: +(renderedAt - processedAt).toFixed(1),
     ...pipe.timings,
   });
 }

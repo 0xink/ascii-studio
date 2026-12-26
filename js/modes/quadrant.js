@@ -1,6 +1,7 @@
 // Quadrant (2×2) / sextant (2×3) blocks: each cell split into a fg and bg colour group.
 import { quantize } from '../dither.js';
 import { sextantCp } from '../atlas.js';
+import { luma } from '../color.js';
 import { cps } from './common.js';
 
 const QUAD = cps(' ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█'); // index = bits (1=TL 2=TR 4=BL 8=BR)
@@ -23,14 +24,11 @@ export default {
       for (let y = 0, i = 0; y < rows; y++)
         for (let x = 0; x < cols; x++, i++) {
           let bits = 0;
-          let lsum = 0;
           for (let k = 0; k < n; k++) {
             const p = (y * sy + (k >> 1)) * w + x * 2 + (k & 1);
             if (q[p]) bits |= 1 << k;
-            lsum += L[p];
           }
           grid.glyph[i] = table[bits];
-          grid.tone[i] = lsum / n;
           colorize(1, 1, 1, 1, x, y, grid.fg, i * 4);
           grid.fg[i * 4 + 3] = 255;
         }
@@ -45,7 +43,7 @@ export default {
           mean += L[idx[k]];
         }
         mean /= n;
-        const thr = mean + s.brailleBias * 0.5;
+        const thr = mean - s.brailleBias * 0.5;
         let bits = 0;
         const on = [0, 0, 0, 0];
         const off = [0, 0, 0, 0];
@@ -62,18 +60,17 @@ export default {
           bits = (1 << n) - 1;
           on.splice(0, 4, ...off);
         }
-        const fo = on;
-        const bo = off[3] ? off : on;
+        // with every part lit there is nothing else to take the background from
+        const rest = off[3] ? off : on;
         grid.glyph[i] = table[bits];
-        grid.tone[i] = mean;
-        const fr = fo[0] / fo[3];
-        const fgc = fo[1] / fo[3];
-        const fb = fo[2] / fo[3];
-        const br = bo[0] / bo[3];
-        const bgc = bo[1] / bo[3];
-        const bb = bo[2] / bo[3];
-        colorize(fr, fgc, fb, 0.2126 * fr + 0.7152 * fgc + 0.0722 * fb, x, y, grid.fg, i * 4);
-        colorize(br, bgc, bb, 0.2126 * br + 0.7152 * bgc + 0.0722 * bb, x, y, grid.bg, i * 4);
+        const onR = on[0] / on[3];
+        const onG = on[1] / on[3];
+        const onB = on[2] / on[3];
+        const restR = rest[0] / rest[3];
+        const restG = rest[1] / rest[3];
+        const restB = rest[2] / rest[3];
+        colorize(onR, onG, onB, luma(onR, onG, onB), x, y, grid.fg, i * 4);
+        colorize(restR, restG, restB, luma(restR, restG, restB), x, y, grid.bg, i * 4);
         grid.fg[i * 4 + 3] = 255;
         grid.bg[i * 4 + 3] = 255;
       }

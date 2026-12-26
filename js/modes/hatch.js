@@ -20,7 +20,6 @@ export default {
       for (let x = 0; x < cols; x++, i++) {
         cellAvg(img, x, y, sx, sy, a);
         grid.glyph[i] = idx[q[i]];
-        grid.tone[i] = a[3];
         colorize(a[0], a[1], a[2], a[3], x, y, grid.fg, i * 4);
         grid.fg[i * 4 + 3] = 255;
       }

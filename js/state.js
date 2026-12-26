@@ -91,6 +91,11 @@ const is =
   (s) =>
     vals.includes(s[key]);
 
+// in colour, half and quarter blocks keep each part's own colour, so only one colour dithers them
+const dithers = (s) =>
+  is('mode', 'ramp', 'braille', 'halftone', 'hatch')(s) ||
+  (s.colorMode === 'mono' && is('mode', 'quadrant', 'halfblock')(s));
+
 export const SCHEMA = [
   {
     group: 'Grid & font',
@@ -288,7 +293,7 @@ export const SCHEMA = [
         type: 'select',
         options: DITHERS,
         default: 'none',
-        show: is('mode', 'ramp', 'braille', 'quadrant', 'halfblock', 'halftone', 'hatch'),
+        show: dithers,
       },
       {
         key: 'ditherStrength',
@@ -298,9 +303,7 @@ export const SCHEMA = [
         max: 1,
         step: 0.01,
         default: 1,
-        show: (s) =>
-          s.dither !== 'none' &&
-          ['ramp', 'braille', 'quadrant', 'halfblock', 'halftone', 'hatch'].includes(s.mode),
+        show: (s) => s.dither !== 'none' && dithers(s),
       },
       {
         key: 'edgeThreshold',
@@ -379,7 +382,9 @@ export const SCHEMA = [
         max: 0.5,
         step: 0.01,
         default: 0,
-        show: is('mode', 'braille', 'quadrant', 'halfblock'),
+        show: (s) =>
+          is('mode', 'braille', 'quadrant')(s) ||
+          (s.mode === 'halfblock' && s.colorMode === 'mono'),
       },
       {
         key: 'dotShape',

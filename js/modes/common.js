@@ -4,9 +4,9 @@
 //   charset(s)           -> array of codepoints the atlas must contain
 //   shape                -> 0 glyph | 1 dot | 2 tile   (how the GPU draws a cell)
 //   render(c)            -> fills c.grid, where c is
-//     { img, cols, rows, sx, sy, s, atlas, grid, colorize, state, frame }
+//     { img, cols, rows, sx, sy, s, atlas, grid, colorize, state }
 // grid: glyph Uint16 (atlas index), fg/bg Uint8 RGBA (bg alpha 255 = mode-defined bg),
-//       aux Uint8 (dot radius / tile alpha), tone Float32 (0..1, used for bg + export).
+//       aux Uint8 (dot radius / tile alpha).
 
 export const cps = (str) => Array.from(str).map((ch) => ch.codePointAt(0));
 export const uniq = (arr) => [...new Set(arr)];
@@ -62,7 +62,7 @@ export function sortedRamp(s, atlas) {
 }
 
 /** Hysteresis: keep the previous quantised level if the new value is close to it. */
-export function applyHysteresis(state, key, values, levels, out, L, h) {
+export function applyHysteresis(state, key, values, out, L, h) {
   if (h <= 0) {
     state[key] = null;
     return;

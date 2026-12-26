@@ -22,7 +22,6 @@ export default {
       for (let x = 0; x < cols; x++, i++) {
         cellAvg(img, x, y, sx, sy, a);
         const t = q ? q[i] / (LV - 1) : field[i];
-        grid.tone[i] = t;
         grid.aux[i] = Math.round(Math.sqrt(Math.max(0, t)) * 255); // radius ∝ sqrt(area)
         grid.glyph[i] = idx[Math.min(TEXT.length - 1, Math.round(t * (TEXT.length - 1)))];
         colorize(a[0], a[1], a[2], Math.max(t, 0.0001), x, y, grid.fg, i * 4);

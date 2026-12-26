@@ -42,7 +42,6 @@ export default {
         const n = sx * sy;
         const mag = (sxx + syy) / n;
         cellAvg(img, x, y, sx, sy, a);
-        grid.tone[i] = a[3];
         grid.fg[i * 4 + 3] = 255;
         if (mag > thr) {
           const alpha = 0.5 * Math.atan2(2 * sxy, sxx - syy); // gradient orientation

@@ -33,14 +33,14 @@ export async function createVideoWriter({ width, height, fps, format, bitrate })
     codec,
     width,
     height,
-    async add(srcCanvas) {
+    async add(srcCanvas, slots = 1) {
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
       ctx.fillStyle = '#000';
       ctx.fillRect(0, 0, width, height);
       ctx.drawImage(srcCanvas, 0, 0, width, height);
-      await source.add(n / fps, 1 / fps);
-      n++;
+      await source.add(n / fps, slots / fps);
+      n += slots;
     },
     async finish() {
       await output.finalize();

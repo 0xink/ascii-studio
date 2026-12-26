@@ -15,7 +15,6 @@ export default {
       for (let x = 0; x < cols; x++, i++) {
         cellAvg(img, x, y, sx, sy, a);
         grid.glyph[i] = full;
-        grid.tone[i] = a[3];
         grid.aux[i] = 255;
         if (s.colorMode === 'mono') {
           for (let k = 0; k < 3; k++)

@@ -23,7 +23,7 @@ async function decodeImage(url) {
 export class Source {
   constructor(video) {
     this.video = video; // persistent <video> element
-    this.kind = 'none'; // none | video | image | webcam
+    this.kind = 'none'; // none | video | image | webcam | demo
     this.el = null; // element to sample from
     this.url = null;
     this.name = '';
@@ -78,7 +78,13 @@ export class Source {
     this.el = img;
   }
 
-  async startWebcam() {
+  /** A second call while the permission prompt is open joins the first one. */
+  startWebcam() {
+    this.opening ??= this.openWebcam().finally(() => (this.opening = null));
+    return this.opening;
+  }
+
+  async openWebcam() {
     this.stopWebcam();
     this.stream = await navigator.mediaDevices.getUserMedia({
       video: { width: { ideal: 1280 }, height: { ideal: 720 } },

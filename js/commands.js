@@ -1,7 +1,7 @@
 // What Ctrl+K offers: the menu actions, the presets and every setting.
 import { $ } from './dom.js';
 
-export function initCommands({ ui, src, layoutFrame }) {
+export function initCommands({ app, ui, src, togglePanel }) {
   const palette = document.querySelector('command-palette');
   $('commands').onclick = () => palette.open();
   // a range input clamps and rounds for us, then its own listener applies the value
@@ -19,6 +19,7 @@ export function initCommands({ ui, src, layoutFrame }) {
     input.focus();
   }
   palette.commands = () => {
+    if (app.exporting) return []; // nothing may change the picture halfway through
     const list = [];
     const add = (group, title, run, number) => list.push({ group, title, run, number });
     const click = (group, title, id) => add(group, title, () => $(id).click());
@@ -38,13 +39,25 @@ export function initCommands({ ui, src, layoutFrame }) {
     click('Export', 'Copy as HTML', 'copyHtml');
     click('Look', 'Randomize', 'randomize');
     click('Look', 'Reset to default', 'reset');
+    click('Look', 'Save preset', 'savePreset');
+    click('Look', 'Delete preset', 'delPreset');
+    click('Look', 'Extract palette from the picture', 'extractPalette');
+    if (src.kind === 'video') {
+      click('View', 'Play or pause', 'play');
+      click('View', 'Step back one frame', 'stepBack');
+      click('View', 'Step forward one frame', 'stepFwd');
+      click('View', 'Mute or unmute', 'mute');
+    }
+    click('View', 'Compare with the original (A/B)', 'split');
+    click('View', 'Show or hide the HUD', 'hudToggle');
+    for (const option of $('splitView').options)
+      add('View', `Compare against: ${option.text}`, () =>
+        setControl($('splitView'), option.value),
+      );
     add('View', 'Toggle light / dark', () =>
       document.querySelector('#topbar theme-toggle').toggle(),
     );
-    add('View', 'Show or hide panel', () => {
-      document.body.classList.toggle('no-panel');
-      setTimeout(layoutFrame, 0);
-    });
+    add('View', 'Show or hide panel', togglePanel);
     for (const o of $('preset').querySelectorAll('option'))
       if (o.value)
         add('Preset', o.value, () => {
@@ -53,18 +66,19 @@ export function initCommands({ ui, src, layoutFrame }) {
         });
     for (const [, { input, c, row }] of ui.rows) {
       if (row.hidden) continue;
+      const label = row.querySelector('.name').textContent; // as the panel shows it
       if (c.type === 'select')
         for (const [k, v] of Object.entries(c.options))
-          add(c.label, `${c.label}: ${v}`, () => setControl(input, k));
-      else if (c.type === 'check') add('Toggle', c.label, () => input.click());
+          add(label, `${label}: ${v}`, () => setControl(input, k));
+      else if (c.type === 'check') add('Toggle', label, () => input.click());
       else if (c.type === 'range')
         add(
           'Set',
-          c.label,
+          label,
           (n) => (n === undefined ? focusControl(input) : setControl(input, n)),
           true,
         );
-      else add('Edit', c.label, () => focusControl(input)); // colours and text fields
+      else add('Edit', label, () => focusControl(input)); // colours and text fields
     }
     return list;
   };

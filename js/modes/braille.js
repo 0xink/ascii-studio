@@ -29,7 +29,6 @@ export default {
           for (let cc = 0; cc < 2; cc++) if (q[(y * 4 + r) * w + x * 2 + cc]) bits |= BIT[r][cc];
         grid.glyph[i] = base + bits; // charset is 0x2800..0x28FF in order
         cellAvg(img, x, y, sx, sy, a);
-        grid.tone[i] = a[3];
         colorize(a[0], a[1], a[2], Math.max(a[3], 0.5), x, y, grid.fg, i * 4);
         grid.fg[i * 4 + 3] = 255;
       }

@@ -49,4 +49,5 @@ for error in log['errors']:
 for case in log['cases']:
     if case['name'].startswith(('export', 'preset-W')):
         print(' ', case)
+sys.exit(0 if log['ok'] else 1)
 PY

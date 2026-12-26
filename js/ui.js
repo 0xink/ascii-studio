@@ -6,7 +6,7 @@ export class SettingsUI {
     this.root = root;
     this.s = settings;
     this.onChange = onChange;
-    this.rows = new Map(); // key -> { row, input, out, control }
+    this.rows = new Map(); // key -> { row, input, out, c }, where c is from SCHEMA
     this.build();
   }
 
@@ -29,7 +29,6 @@ export class SettingsUI {
   control(c) {
     const row = document.createElement('label');
     row.className = `ctl ctl-${c.type}`;
-    row.title = c.key;
     const name = document.createElement('span');
     name.className = 'name';
     name.textContent = c.label;

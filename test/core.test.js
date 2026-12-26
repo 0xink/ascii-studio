@@ -1,12 +1,14 @@
 // Unit tests for the pure parts of the pipeline. No browser and no dependencies: `node --test`.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULTS, START, RAMPS, sanitize } from '../js/state.js';
+import { isDeepStrictEqual } from 'node:util';
+import { DEFAULTS, START, RAMPS, CONTROLS, sanitize } from '../js/state.js';
 import { quantize } from '../js/dither.js';
 import { hexToRgb, rgbToHex, oklab, luma } from '../js/color.js';
 import { boxBlur } from '../js/preprocess.js';
-import { layout } from '../js/pipeline.js';
-import { BUILTIN, resolvePreset, diff } from '../js/presets.js';
+import { layout, drawScaled } from '../js/pipeline.js';
+import { FramesWriter } from '../js/export/frames.js';
+import { BUILTIN, resolvePreset, diff, saveUserPreset, parseSettings } from '../js/presets.js';
 import ramp from '../js/modes/ramp.js';
 import { modes } from '../js/modes/index.js';
 import { gridToText, gridToHTML } from '../js/export/frames.js';
@@ -23,9 +25,11 @@ test('the first-visit look is the Default preset', () => {
   assert.deepEqual(resolvePreset('Default'), START);
 });
 
-test('every built-in preset survives a save/load round trip', () => {
-  for (const name of Object.keys(BUILTIN)) {
+test('every built-in preset keeps all it sets and survives a save/load round trip', () => {
+  for (const [name, preset] of Object.entries(BUILTIN)) {
     const s = resolvePreset(name);
+    for (const [key, value] of Object.entries(preset))
+      assert.equal(s[key], value, `${name} ${key}`);
     assert.deepEqual(sanitize({ ...DEFAULTS, ...diff(s) }), s, name);
   }
 });
@@ -89,7 +93,6 @@ const emptyGrid = (cols, rows) => ({
   cols,
   rows,
   glyph: new Uint16Array(cols * rows),
-  tone: new Float32Array(cols * rows),
   fg: new Uint8Array(cols * rows * 4),
   bg: new Uint8Array(cols * rows * 4),
 });
@@ -123,19 +126,40 @@ test('text exports keep the rows, escape HTML and only repeat colour codes on a 
   );
   const angle = { cps: [60] };
   assert.match(gridToHTML(emptyGrid(1, 1), angle, DEFAULTS), /&lt;/);
+  for (const key of ['font', 'bg']) {
+    const html = gridToHTML(grid, atlas, { ...DEFAULTS, [key]: '"><img src=x>' });
+    // still inside the one style attribute, quote and bracket escaped
+    assert.match(html, /^<pre style="[^"<>]*&quot;&gt;&lt;img[^"<>]*">/, key);
+  }
 });
 
-test('shortcuts leave keys to the control that has focus', () => {
-  const focused = (tag) => ({ matches: (selector) => selector.split(', ').includes(tag) });
-  assert.equal(shortcut(' ', focused('body')), 'play');
-  assert.equal(shortcut('ArrowLeft', focused('button')), 'back');
-  assert.equal(shortcut(' ', focused('button')), null);
-  for (const tag of ['input', 'select', 'textarea'])
-    assert.equal(shortcut('s', focused(tag)), null, tag);
+test('a focused control keeps only the keys it uses itself', () => {
+  const focused = (tagName, type, id) => ({ tagName, type, id });
+  const page = focused('BODY');
+  const slider = focused('INPUT', 'range');
+  const box = focused('INPUT', 'checkbox');
+  const button = focused('BUTTON', 'submit');
+  assert.equal(shortcut(' ', page), 'play');
+  assert.equal(shortcut('ArrowLeft', slider), null);
+  assert.equal(shortcut('ArrowLeft', focused('INPUT', 'range', 'scrub')), 'back');
+  assert.equal(shortcut('h', focused('INPUT', 'color')), 'panel');
+  assert.equal(shortcut(' ', focused('INPUT', 'color')), null);
+  assert.equal(shortcut(' ', slider), 'play');
+  assert.equal(shortcut('b', box), 'split');
+  assert.equal(shortcut(' ', box), null);
+  assert.equal(shortcut(' ', button), null);
+  assert.equal(shortcut('ArrowLeft', button), 'back');
+  const fields = [
+    focused('INPUT', 'text'),
+    focused('SELECT', 'select-one'),
+    focused('TEXTAREA', 'textarea'),
+  ];
+  for (const field of fields) assert.equal(shortcut('s', field), null, field.tagName);
 });
 
-// Draws one flat brightness. Glyphs start out of range, so a cell a mode never writes shows up.
-function drawFlat(mode, level, colorMode) {
+// Draws a test picture, shade(x, width) giving each pixel's brightness.
+// Glyphs start out of range, so a cell a mode never writes shows up.
+function draw(mode, colorMode, shade, settings) {
   const cols = 8;
   const rows = 4;
   const s = {
@@ -145,10 +169,14 @@ function drawFlat(mode, level, colorMode) {
     edgeFill: 'dim',
     matrixVideo: 1,
     matrixDensity: 1,
+    ...settings,
   };
   const chars = mode.charset(s);
   const [sx, sy] = mode.sub(s, 8, 16);
-  const pixels = new Float32Array(cols * sx * rows * sy).fill(level);
+  const width = cols * sx;
+  const pixels = Float32Array.from({ length: width * rows * sy }, (_, i) =>
+    shade(i % width, width),
+  );
   const grid = { ...emptyGrid(cols, rows), aux: new Uint8Array(cols * rows) };
   grid.glyph.fill(0xffff);
 
@@ -181,11 +209,49 @@ function drawFlat(mode, level, colorMode) {
   return { grid, chars };
 }
 
+// a quadrant glyph's number has one bit for each lit quarter of the cell
+function litQuarters(colorMode, brailleBias) {
+  const s = { ...DEFAULTS, colorMode, brailleBias, blockRes: 'q' };
+  const chars = modes.quadrant.charset(s);
+  const shades = new Float32Array([0.2, 0.4, 0.6, 0.8]);
+  const grid = emptyGrid(1, 1);
+  modes.quadrant.render({
+    img: { R: shades, G: shades, B: shades, L: shades, w: 2, h: 2 },
+    cols: 1,
+    rows: 1,
+    sx: 2,
+    sy: 2,
+    s,
+    grid,
+    state: {},
+    atlas: { index: new Map(chars.map((c, i) => [c, i])) },
+    colorize: () => {},
+  });
+  return grid.glyph[0].toString(2).replaceAll('0', '').length;
+}
+
+test('a higher dot threshold lights more of each block, in colour as in one colour', () => {
+  for (const colorMode of ['mono', 'original']) {
+    assert.ok(litQuarters(colorMode, 0.4) > litQuarters(colorMode, 0), colorMode);
+  }
+});
+
+test('a preset cannot be saved under a built-in name', () => {
+  assert.throws(() => saveUserPreset('Default', DEFAULTS), /built-in preset/);
+});
+
+test('settings files are read, and other JSON is refused', () => {
+  assert.equal(parseSettings('{"cols": 90}').cols, 90);
+  assert.equal(parseSettings('{}').cols, DEFAULTS.cols);
+  assert.throws(() => parseSettings('{"name": "something", "version": 2}'), /no ascii-studio/);
+  assert.throws(() => parseSettings('not json'), SyntaxError);
+});
+
 test('every mode draws black and white differently, with its own characters', (t) => {
   t.mock.method(Math, 'random', () => 0.5); // the matrix rain is random
   for (const [name, mode] of Object.entries(modes)) {
     for (const colorMode of ['mono', 'original']) {
-      const [black, white] = [0, 1].map((level) => drawFlat(mode, level, colorMode));
+      const [black, white] = [0, 1].map((level) => draw(mode, colorMode, () => level));
       const label = `${name} in ${colorMode}`;
       for (const { grid, chars } of [black, white]) {
         assert.ok(
@@ -202,4 +268,49 @@ test('every mode draws black and white differently, with its own characters', (t
       }
     }
   }
+});
+
+test('dithering and the dot threshold are offered exactly where they change the picture', (t) => {
+  t.mock.method(Math, 'random', () => 0.5);
+  // the shades fall between the levels a mode rounds to, so there is something to dither
+  const gradient = (x, width) => (x + 0.4) / width;
+  const controls = [
+    ['dither', 'none', 'bayer4'],
+    ['brailleBias', 0, 0.4],
+  ];
+  for (const [key, off, on] of controls) {
+    const { show } = CONTROLS.find((control) => control.key === key);
+    for (const [name, mode] of Object.entries(modes)) {
+      for (const colorMode of ['mono', 'original']) {
+        const [before, after] = [off, on].map((value) => {
+          const { grid } = draw(mode, colorMode, gradient, { mode: name, [key]: value });
+          return [grid.glyph, grid.fg, grid.bg, grid.aux];
+        });
+        const offered = show({ ...DEFAULTS, mode: name, colorMode });
+        const label = `${key} on ${name} in ${colorMode}`;
+        assert.equal(!isDeepStrictEqual(before, after), offered, label);
+      }
+    }
+  }
+});
+
+test('downscaling sizes its reused canvases to exactly what it draws', () => {
+  const context = { drawImage: () => {} };
+  const canvas = () => ({ width: 4000, height: 4000, getContext: () => context });
+  const scratch = [canvas(), canvas()];
+  drawScaled(context, {}, [0, 0, 1280, 720], 0, 0, 100, 50, scratch);
+  const sizes = scratch.map((c) => [c.width, c.height]);
+  // 1280×720 is halved three times, and the third step lands on the first canvas again
+  assert.deepEqual(sizes, [
+    [160, 90],
+    [320, 180],
+  ]);
+});
+
+test('a .frames file repeats a picture for every frame time it lasts', async () => {
+  const writer = new FramesWriter(24);
+  writer.add('a', 3);
+  writer.add('b');
+  assert.equal(writer.count, 4);
+  assert.equal(await writer.blob().text(), 'ASCIIWALL 24\na\n\f\na\n\f\na\n\f\nb\n');
 });

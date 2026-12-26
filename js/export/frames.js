@@ -39,10 +39,12 @@ export function gridToText(grid, atlas, { ansi = false, withBg = false } = {}) {
 
 export function gridToHTML(grid, atlas, s) {
   const { cols, rows, glyph, fg } = grid;
-  const entities = { '<': '&lt;', '>': '&gt;', '&': '&amp;' };
+  const entities = { '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' };
   const escape = (c) => entities[c] ?? c;
   const font = `font-family:${s.font},monospace;line-height:1;font-size:12px`;
-  let html = `<pre style="background:${s.bg};${font}">`;
+  // font and background come from settings files, so they must not end the attribute
+  const style = Array.from(`background:${s.bg};${font}`, escape).join('');
+  let html = `<pre style="${style}">`;
   for (let y = 0; y < rows; y++) {
     let last = null;
     for (let x = 0; x < cols; x++) {
@@ -66,9 +68,12 @@ export class FramesWriter {
     this.parts = [`ASCIIWALL ${Math.round(fps)}\n`];
     this.count = 0;
   }
-  add(text) {
-    this.parts.push((this.count ? '\n\f\n' : '') + text);
-    this.count++;
+  /** `slots` is how many frame times the picture stays up. */
+  add(text, slots = 1) {
+    for (let i = 0; i < slots; i++) {
+      this.parts.push((this.count ? '\n\f\n' : '') + text);
+      this.count++;
+    }
   }
   blob() {
     return new Blob([...this.parts, '\n'], { type: 'text/plain' });
