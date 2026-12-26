@@ -16,18 +16,54 @@ import { initCommands } from './commands.js';
 import { needsWebGL2 } from '../ui/needs-webgl2.js';
 
 const SETTINGS_KEY = 'ascii-studio.settings.v2';
-const RENDER_ONLY = new Set(['glow', 'glowThreshold', 'glowRadius', 'glowTint', 'glowTintAmt', 'persistence', 'scanlines', 'scanlinePeriod',
-  'curvature', 'vignette', 'chroma', 'grain', 'flicker', 'mosaicGap', 'mosaicRadius', 'dotShape', 'dotScale']);
-const NO_EFFECT = new Set(['exportFps', 'framesAnsi', 'videoFormat', 'videoScale', 'videoBitrate', 'loopFade', 'gifScale', 'gifFps', 'liveSeconds']);
+const RENDER_ONLY = new Set([
+  'glow',
+  'glowThreshold',
+  'glowRadius',
+  'glowTint',
+  'glowTintAmt',
+  'persistence',
+  'scanlines',
+  'scanlinePeriod',
+  'curvature',
+  'vignette',
+  'chroma',
+  'grain',
+  'flicker',
+  'mosaicGap',
+  'mosaicRadius',
+  'dotShape',
+  'dotScale',
+]);
+const NO_EFFECT = new Set([
+  'exportFps',
+  'framesAnsi',
+  'videoFormat',
+  'videoScale',
+  'videoBitrate',
+  'loopFade',
+  'gifScale',
+  'gifFps',
+  'liveSeconds',
+]);
 
 // changed in place and never replaced, so other modules can hold on to it
 const settings = sanitize(loadJSON(SETTINGS_KEY) || START);
-const out = $('out'), video = $('video');
+const out = $('out');
+const video = $('video');
 const app = {
-  needProcess: true, needRender: true, result: null, lastVideoTime: -1,
-  exporting: false, cancel: false,
-  split: 0.5,                                         // share of the picture showing the A side
-  fps: 0, frames: 0, fpsT: 0, animAcc: 0, lastTs: 0,  // frame counting for the HUD and animated modes
+  needProcess: true,
+  needRender: true,
+  result: null,
+  lastVideoTime: -1,
+  exporting: false,
+  cancel: false,
+  split: 0.5, // share of the picture showing the A side
+  fps: 0,
+  frames: 0,
+  fpsT: 0,
+  animAcc: 0,
+  lastTs: 0, // frame counting for the HUD and animated modes
   error: null,
 };
 function createRenderer() {
@@ -43,15 +79,31 @@ function createRenderer() {
 const renderer = createRenderer();
 const pipe = new Pipeline();
 const src = new Source(video);
-window.asciiStudio = { settings, app, pipe, renderer, src, setSettings, process: () => processNow() };
+window.asciiStudio = {
+  settings,
+  app,
+  pipe,
+  renderer,
+  src,
+  setSettings,
+  process: () => processNow(),
+};
 
-const showDemo = () => { src.kind = 'demo'; src.el = demo; src.name = 'demo'; };
+const showDemo = () => {
+  src.kind = 'demo';
+  src.el = demo;
+  src.name = 'demo';
+};
 showDemo();
 
 const ui = new SettingsUI($('controls'), settings, (key) => {
   $('preset').value = '';
-  if (NO_EFFECT.has(key)) { saveSettings(); return; }
-  if (RENDER_ONLY.has(key)) app.needRender = true; else app.needProcess = true;
+  if (NO_EFFECT.has(key)) {
+    saveSettings();
+    return;
+  }
+  if (RENDER_ONLY.has(key)) app.needRender = true;
+  else app.needProcess = true;
   saveSettings();
 });
 function setSettings(next) {
@@ -63,10 +115,25 @@ function setSettings(next) {
   saveSettings();
 }
 let saveTimer;
-function saveSettings() { clearTimeout(saveTimer); saveTimer = setTimeout(() => localStorage.setItem(SETTINGS_KEY, JSON.stringify(diff(settings))), 300); }
-function loadJSON(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }
+function saveSettings() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(
+    () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(diff(settings))),
+    300,
+  );
+}
+function loadJSON(k) {
+  try {
+    return JSON.parse(localStorage.getItem(k));
+  } catch {
+    return null;
+  }
+}
 
-function fail(e) { app.error = String(e.message || e); showError(e); }
+function fail(e) {
+  app.error = String(e.message || e);
+  showError(e);
+}
 window.addEventListener('error', (e) => fail(e.error || e.message));
 window.addEventListener('unhandledrejection', (e) => fail(e.reason));
 
@@ -74,7 +141,9 @@ async function openFile(file) {
   try {
     await src.loadFile(file);
     afterLoad();
-  } catch (e) { fail(e); }
+  } catch (e) {
+    fail(e);
+  }
 }
 function afterLoad() {
   document.querySelector('splash-screen')?.enter();
@@ -86,43 +155,80 @@ function afterLoad() {
   updatePlayButton();
   updateWebcamButton();
 }
-$('file').onchange = $('splashFile').onchange = (e) => { if (e.target.files[0]) openFile(e.target.files[0]); e.target.value = ''; };
+$('file').onchange = $('splashFile').onchange = (e) => {
+  if (e.target.files[0]) openFile(e.target.files[0]);
+  e.target.value = '';
+};
 $('webcam').onclick = async () => {
   if (src.kind === 'webcam') {
     src.stopWebcam();
     showDemo();
     return afterLoad();
   }
-  try { await src.startWebcam(); afterLoad(); } catch (e) { fail(e); }
+  try {
+    await src.startWebcam();
+    afterLoad();
+  } catch (e) {
+    fail(e);
+  }
 };
 function updateWebcamButton() {
   const on = src.kind === 'webcam';
   $('webcam').firstChild.textContent = on ? 'Stop webcam' : 'Webcam';
-  $('webcam').querySelector('small').textContent = on ? 'Turns the camera off.' : 'Live ASCII from your camera.';
+  $('webcam').querySelector('small').textContent = on
+    ? 'Turns the camera off.'
+    : 'Live ASCII from your camera.';
 }
-document.addEventListener('dragover', (e) => { e.preventDefault(); document.body.classList.add('dragging'); });
-document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('dragging'); });
-document.addEventListener('drop', (e) => { e.preventDefault(); document.body.classList.remove('dragging'); const f = e.dataTransfer.files[0]; if (f) openFile(f); });
+document.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  document.body.classList.add('dragging');
+});
+document.addEventListener('dragleave', (e) => {
+  if (!e.relatedTarget) document.body.classList.remove('dragging');
+});
+document.addEventListener('drop', (e) => {
+  e.preventDefault();
+  document.body.classList.remove('dragging');
+  const f = e.dataTransfer.files[0];
+  if (f) openFile(f);
+});
 
-const fmtTime = (t) => { t = Math.max(0, t || 0); const m = Math.floor(t / 60); return `${m}:${(t - m * 60).toFixed(2).padStart(5, '0')}`; };
-function updatePlayButton() { $('play').innerHTML = icon(src.kind === 'video' && !video.paused ? 'pause' : 'play'); }
+const fmtTime = (t) => {
+  t = Math.max(0, t || 0);
+  const m = Math.floor(t / 60);
+  return `${m}:${(t - m * 60).toFixed(2).padStart(5, '0')}`;
+};
+function updatePlayButton() {
+  $('play').innerHTML = icon(src.kind === 'video' && !video.paused ? 'pause' : 'play');
+}
 function togglePlay() {
   if (src.kind !== 'video') return;
-  if (video.paused) video.play(); else video.pause();
+  if (video.paused) video.play();
+  else video.pause();
   updatePlayButton();
 }
 function step(dir) {
   if (src.kind !== 'video') return;
   video.pause();
   updatePlayButton();
-  video.currentTime = Math.min(src.duration, Math.max(0, video.currentTime + dir / settings.exportFps));
+  video.currentTime = Math.min(
+    src.duration,
+    Math.max(0, video.currentTime + dir / settings.exportFps),
+  );
 }
 $('play').onclick = togglePlay;
 $('stepBack').onclick = () => step(-1);
 $('stepFwd').onclick = () => step(1);
-$('scrub').oninput = () => { if (src.kind === 'video') video.currentTime = $('scrub').value * src.duration; };
-function updateMuteButton() { $('mute').innerHTML = icon(video.muted ? 'muted' : 'sound'); }
-$('mute').onclick = () => { video.muted = !video.muted; updateMuteButton(); };
+$('scrub').oninput = () => {
+  if (src.kind === 'video') video.currentTime = $('scrub').value * src.duration;
+};
+function updateMuteButton() {
+  $('mute').innerHTML = icon(video.muted ? 'muted' : 'sound');
+}
+$('mute').onclick = () => {
+  video.muted = !video.muted;
+  updateMuteButton();
+};
 $('stepBack').innerHTML = icon('back');
 $('stepFwd').innerHTML = icon('forward');
 updatePlayButton();
@@ -140,19 +246,28 @@ function updateTransport() {
 
 initLooks({ settings, setSettings, renderer, pipe });
 const drawSplit = initSplit({ app, renderer, pipe, src, settings });
-$('hudToggle').onchange = () => { if (!$('hudToggle').checked) $('hud').textContent = ''; };
+$('hudToggle').onchange = () => {
+  if (!$('hudToggle').checked) $('hud').textContent = '';
+};
 
 // fit the output canvas into the viewport, preserving its pixel aspect
 function layoutFrame() {
-  const vp = $('viewport'), [W, H] = renderer.size;
+  const vp = $('viewport');
+  const [W, H] = renderer.size;
   if (!W) return;
   const pad = document.fullscreenElement ? 0 : 24;
   const k = Math.min((vp.clientWidth - pad) / W, (vp.clientHeight - pad) / H);
   const f = $('frame');
-  const w = Math.floor(W * k) + 'px', h = Math.floor(H * k) + 'px';
-  if (f.style.width !== w || f.style.height !== h) { f.style.width = w; f.style.height = h; }
+  const w = Math.floor(W * k) + 'px';
+  const h = Math.floor(H * k) + 'px';
+  if (f.style.width !== w || f.style.height !== h) {
+    f.style.width = w;
+    f.style.height = h;
+  }
 }
-window.addEventListener('resize', () => { layoutFrame(); });
+window.addEventListener('resize', () => {
+  layoutFrame();
+});
 
 // The Default look follows the theme: in light mode its two colours trade places.
 // Any look that picks its own colours is left exactly as chosen.
@@ -167,7 +282,10 @@ function view() {
   // invert as well, so bright parts of the picture stay bright instead of turning into dark ink
   return { ...settings, fg: settings.bg, bg: '#ffffff', invert: !settings.invert };
 }
-new MutationObserver(() => { app.needProcess = true; renderer.resetHistory(); }).observe(document.documentElement, { attributeFilter: ['data-theme'] });
+new MutationObserver(() => {
+  app.needProcess = true;
+  renderer.resetHistory();
+}).observe(document.documentElement, { attributeFilter: ['data-theme'] });
 function processNow(blend) {
   app.result = pipe.process(src.el, view(), blend);
   return app.result;
@@ -181,15 +299,29 @@ function tick(ts) {
   try {
     if (src.kind === 'demo') {
       // the stand-in plasma is not worth a phone's battery at full rate
-      if (ts - demoDrawn > (matchMedia('(pointer: coarse)').matches ? 66 : 0)) { demoDrawn = ts; drawDemo(ts / 1000); app.needProcess = true; }
+      if (ts - demoDrawn > (matchMedia('(pointer: coarse)').matches ? 66 : 0)) {
+        demoDrawn = ts;
+        drawDemo(ts / 1000);
+        app.needProcess = true;
+      }
     } else if (src.kind === 'video') {
-      if (video.currentTime !== app.lastVideoTime) { app.lastVideoTime = video.currentTime; app.needProcess = true; }
+      if (video.currentTime !== app.lastVideoTime) {
+        app.lastVideoTime = video.currentTime;
+        app.needProcess = true;
+      }
     } else if (src.kind === 'webcam') app.needProcess = true;
     if (app.result?.animated) {
       app.animAcc += dt;
-      if (app.animAcc >= 1000 / settings.exportFps) { app.animAcc %= 1000 / settings.exportFps; app.needProcess = true; }
+      if (app.animAcc >= 1000 / settings.exportFps) {
+        app.animAcc %= 1000 / settings.exportFps;
+        app.needProcess = true;
+      }
     }
-    if (app.needProcess && src.el) { processNow(); app.needProcess = false; app.needRender = true; }
+    if (app.needProcess && src.el) {
+      processNow();
+      app.needProcess = false;
+      app.needRender = true;
+    }
     if (settings.grain > 0 || settings.flicker > 0) app.needRender = true;
     if (app.needRender && app.result) {
       const r0 = performance.now();
@@ -202,34 +334,60 @@ function tick(ts) {
     }
     if (ts - app.fpsT > 500) {
       app.fps = (app.frames * 1000) / (ts - app.fpsT);
-      app.frames = 0; app.fpsT = ts;
+      app.frames = 0;
+      app.fpsT = ts;
       if ($('hudToggle').checked && app.result) {
-        const t = pipe.timings, g = app.result.grid, [W, H] = renderer.size;
-        $('hud').textContent = `${app.fps.toFixed(0)} fps  grid ${g.cols}×${g.rows}  out ${W}×${H}\n` +
-          `sample ${t.sample.toFixed(1)}  filter ${t.filter.toFixed(1)}  mode ${t.mode.toFixed(1)}  gpu ${(app.gpuMs || 0).toFixed(1)} ms`;
+        const t = pipe.timings;
+        const g = app.result.grid;
+        const [W, H] = renderer.size;
+        const ms = (value) => value.toFixed(1);
+        const spent = `sample ${ms(t.sample)}  filter ${ms(t.filter)}  mode ${ms(t.mode)}`;
+        $('hud').textContent =
+          `${app.fps.toFixed(0)} fps  grid ${g.cols}×${g.rows}  out ${W}×${H}\n` +
+          `${spent}  gpu ${ms(app.gpuMs || 0)} ms`;
       }
     }
     updateTransport();
   } catch (e) {
     fail(e);
-    app.needProcess = false; app.needRender = false;
+    app.needProcess = false;
+    app.needRender = false;
   }
 }
 requestAnimationFrame(tick);
 
-const makers = initExports({ app, src, video, pipe, renderer, out, settings, view, processNow, fail });
+const makers = initExports({
+  app,
+  src,
+  video,
+  pipe,
+  renderer,
+  out,
+  settings,
+  view,
+  processNow,
+  fail,
+});
 
 const actions = {
   play: togglePlay,
   back: () => step(-1),
   forward: () => step(1),
   snapshot: () => $('exportPng').click(),
-  split: () => { $('split').checked = !$('split').checked; $('split').onchange(); },
-  panel: () => { document.body.classList.toggle('no-panel'); setTimeout(layoutFrame, 0); },
-  fullscreen: () => (document.fullscreenElement ? document.exitFullscreen() : $('viewport').requestFullscreen()),
+  split: () => {
+    $('split').checked = !$('split').checked;
+    $('split').onchange();
+  },
+  panel: () => {
+    document.body.classList.toggle('no-panel');
+    setTimeout(layoutFrame, 0);
+  },
+  fullscreen: () =>
+    document.fullscreenElement ? document.exitFullscreen() : $('viewport').requestFullscreen(),
 };
 document.addEventListener('keydown', (e) => {
-  if (document.querySelector('splash-screen, dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (document.querySelector('splash-screen, dialog[open]') || e.ctrlKey || e.metaKey || e.altKey)
+    return;
   const action = shortcut(e.key, e.target);
   if (!action) return;
   e.preventDefault();
@@ -237,7 +395,12 @@ document.addEventListener('keydown', (e) => {
 });
 document.addEventListener('fullscreenchange', () => setTimeout(layoutFrame, 50));
 
-for (const [key, label] of [['mode', 'Mode'], ['colorMode', 'Colour'], ['cols', 'Detail'], ['glow', 'Glow']]) {
+for (const [key, label] of [
+  ['mode', 'Mode'],
+  ['colorMode', 'Colour'],
+  ['cols', 'Detail'],
+  ['glow', 'Glow'],
+]) {
   const { row } = ui.rows.get(key);
   row.querySelector('.name').textContent = label;
   $('quick').append(row);
@@ -245,10 +408,18 @@ for (const [key, label] of [['mode', 'Mode'], ['colorMode', 'Colour'], ['cols', 
 
 document.querySelector('splash-screen')?.addEventListener('enter', () => {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  for (const [id, from] of [['topbar', '0 -100%'], ['panel', '100% 0'], ['transport', '0 100%']])
-    $(id).animate({ translate: [from, '0 0'] }, { duration: 420, delay: 220, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+  for (const [id, from] of [
+    ['topbar', '0 -100%'],
+    ['panel', '100% 0'],
+    ['transport', '0 100%'],
+  ])
+    $(id).animate(
+      { translate: [from, '0 0'] },
+      { duration: 420, delay: 220, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' },
+    );
 });
 initCommands({ ui, src, layoutFrame });
 
 // tools/selftest.sh drives the app through this
-if (new URLSearchParams(location.search).has('selftest')) import('./selftest.js').then((m) => m.run(window.asciiStudio, { src, afterLoad, makers }));
+if (new URLSearchParams(location.search).has('selftest'))
+  import('./selftest.js').then((m) => m.run(window.asciiStudio, { src, afterLoad, makers }));

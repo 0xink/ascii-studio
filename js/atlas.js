@@ -4,7 +4,9 @@
 // they line up perfectly with the cell grid regardless of font.
 
 export const HATCH_BASE = 0xe000; // private-use codepoints for hatch levels
-export const FEAT_W = 2, FEAT_H = 3, FEAT_N = FEAT_W * FEAT_H;
+export const FEAT_W = 2;
+export const FEAT_H = 3;
+export const FEAT_N = FEAT_W * FEAT_H;
 
 const cache = new Map();
 
@@ -29,7 +31,8 @@ export function buildAtlas(cps, { cellW, cellH, font, fontScale, bold, hatchScal
   ctx.textBaseline = 'middle';
 
   for (let i = 0; i < count; i++) {
-    const x = (i % cols) * cellW, y = Math.floor(i / cols) * cellH;
+    const x = (i % cols) * cellW;
+    const y = Math.floor(i / cols) * cellH;
     ctx.save();
     ctx.beginPath();
     ctx.rect(x, y, cellW, cellH);
@@ -45,9 +48,11 @@ export function buildAtlas(cps, { cellW, cellH, font, fontScale, bold, hatchScal
   const coverage = new Float32Array(count);
   const features = new Float32Array(count * FEAT_N);
   for (let i = 0; i < count; i++) {
-    const gx = (i % cols) * cellW, gy = Math.floor(i / cols) * cellH;
+    const gx = (i % cols) * cellW;
+    const gy = Math.floor(i / cols) * cellH;
     let total = 0;
-    const f = new Float64Array(FEAT_N), fc = new Float64Array(FEAT_N);
+    const f = new Float64Array(FEAT_N);
+    const fc = new Float64Array(FEAT_N);
     for (let y = 0; y < cellH; y++) {
       const ry = Math.min(FEAT_H - 1, Math.floor((y * FEAT_H) / cellH));
       for (let x = 0; x < cellW; x++) {
@@ -62,7 +67,19 @@ export function buildAtlas(cps, { cellW, cellH, font, fontScale, bold, hatchScal
     for (let k = 0; k < FEAT_N; k++) features[i * FEAT_N + k] = f[k] / fc[k];
   }
   const index = new Map(cps.map((cp, i) => [cp, i]));
-  const atlas = { canvas, cols, rows, count, cps: Uint32Array.from(cps), index, coverage, features, cellW, cellH, key };
+  const atlas = {
+    canvas,
+    cols,
+    rows,
+    count,
+    cps: Uint32Array.from(cps),
+    index,
+    coverage,
+    features,
+    cellW,
+    cellH,
+    key,
+  };
   cache.set(key, atlas);
   return atlas;
 }
@@ -74,7 +91,18 @@ function quoteFont(f) {
 }
 
 const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-const QUAD = { 0x2596: 4, 0x2597: 8, 0x2598: 1, 0x2599: 1 | 4 | 8, 0x259a: 1 | 8, 0x259b: 1 | 2 | 4, 0x259c: 1 | 2 | 8, 0x259d: 2, 0x259e: 2 | 4, 0x259f: 2 | 4 | 8 };
+const QUAD = {
+  0x2596: 4,
+  0x2597: 8,
+  0x2598: 1,
+  0x2599: 1 | 4 | 8,
+  0x259a: 1 | 8,
+  0x259b: 1 | 2 | 4,
+  0x259c: 1 | 2 | 8,
+  0x259d: 2,
+  0x259e: 2 | 4,
+  0x259f: 2 | 4 | 8,
+};
 
 export function sextantBits(cp) {
   // 2×3 bits, row-major: (0,0)=1 (1,0)=2 (0,1)=4 (1,1)=8 (0,2)=16 (1,2)=32
@@ -97,17 +125,68 @@ export function sextantCp(bits) {
   return 0x1fb00 + idx;
 }
 
+// how far a pixel lies across a stroke of each direction
+const ACROSS = {
+  '/': (x, y) => x + y,
+  '\\': (x, y) => x - y,
+  '-': (x, y) => y,
+  '|': (x) => x,
+};
+
+/**
+ * The strokes of one hatch level as [direction, period, thickness]. Periods never drop below
+ * 3px, so the dense levels stay legible.
+ */
+function hatchLayers(level, scale) {
+  const period = Math.max(3, scale);
+  const rising = ['/', period, 1];
+  const falling = ['\\', period, 1];
+  const flat = ['-', period, 1];
+  const upright = ['|', period, 1];
+  const heavy = [
+    ['/', period, 2],
+    ['\\', period, 2],
+  ];
+  const levels = [
+    [],
+    [['/', period * 2, 1]],
+    [rising],
+    [rising, ['\\', period * 2, 1]],
+    [rising, falling],
+    [rising, falling, flat],
+    [rising, falling, flat, upright],
+    [...heavy, flat, upright],
+  ];
+  return levels[level] ?? [];
+}
+
 function drawProcedural(ctx, cp, x, y, w, h, hatchScale) {
   const R = (x0, y0, x1, y1) => {
-    const a = Math.round(x + x0 * w), b = Math.round(y + y0 * h);
+    const a = Math.round(x + x0 * w);
+    const b = Math.round(y + y0 * h);
     ctx.fillRect(a, b, Math.round(x + x1 * w) - a, Math.round(y + y1 * h) - b);
   };
   if (cp === 0x20) return true;
-  if (cp === 0x2588) { R(0, 0, 1, 1); return true; }
-  if (cp === 0x2580) { R(0, 0, 1, 0.5); return true; }
-  if (cp === 0x2584) { R(0, 0.5, 1, 1); return true; }
-  if (cp === 0x258c) { R(0, 0, 0.5, 1); return true; }
-  if (cp === 0x2590) { R(0.5, 0, 1, 1); return true; }
+  if (cp === 0x2588) {
+    R(0, 0, 1, 1);
+    return true;
+  }
+  if (cp === 0x2580) {
+    R(0, 0, 1, 0.5);
+    return true;
+  }
+  if (cp === 0x2584) {
+    R(0, 0.5, 1, 1);
+    return true;
+  }
+  if (cp === 0x258c) {
+    R(0, 0, 0.5, 1);
+    return true;
+  }
+  if (cp === 0x2590) {
+    R(0.5, 0, 1, 1);
+    return true;
+  }
   if (cp in QUAD) {
     const b = QUAD[cp];
     if (b & 1) R(0, 0, 0.5, 0.5);
@@ -116,48 +195,59 @@ function drawProcedural(ctx, cp, x, y, w, h, hatchScale) {
     if (b & 8) R(0.5, 0.5, 1, 1);
     return true;
   }
-  if (cp >= 0x2591 && cp <= 0x2593) { // shades: ordered stipple
+  if (cp >= 0x2591 && cp <= 0x2593) {
+    // shades: ordered stipple
     const d = (cp - 0x2590) / 4;
-    for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++)
-      if ((BAYER4[(yy & 3) * 4 + (xx & 3)] + 0.5) / 16 < d) ctx.fillRect(x + xx, y + yy, 1, 1);
+    for (let yy = 0; yy < h; yy++)
+      for (let xx = 0; xx < w; xx++)
+        if ((BAYER4[(yy & 3) * 4 + (xx & 3)] + 0.5) / 16 < d) ctx.fillRect(x + xx, y + yy, 1, 1);
     return true;
   }
   const sb = sextantBits(cp);
   if (sb > 0 && cp >= 0x1fb00) {
-    for (let k = 0; k < 6; k++) if (sb & (1 << k)) R((k & 1) / 2, Math.floor(k / 2) / 3, ((k & 1) + 1) / 2, (Math.floor(k / 2) + 1) / 3);
+    for (let k = 0; k < 6; k++)
+      if (sb & (1 << k))
+        R((k & 1) / 2, Math.floor(k / 2) / 3, ((k & 1) + 1) / 2, (Math.floor(k / 2) + 1) / 3);
     return true;
   }
   if (cp >= 0x2800 && cp <= 0x28ff) {
     const bits = cp - 0x2800;
-    const map = [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2], [0, 3], [1, 3]];
+    const map = [
+      [0, 0],
+      [0, 1],
+      [0, 2],
+      [1, 0],
+      [1, 1],
+      [1, 2],
+      [0, 3],
+      [1, 3],
+    ];
     const r = Math.max(0.6, Math.min(w / 2, h / 4) * 0.36);
-    for (let k = 0; k < 8; k++) if (bits & (1 << k)) {
-      const [cx, cy] = map[k];
-      ctx.beginPath();
-      ctx.arc(x + (cx + 0.5) * (w / 2), y + (cy + 0.5) * (h / 4), r, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    for (let k = 0; k < 8; k++)
+      if (bits & (1 << k)) {
+        const [cx, cy] = map[k];
+        ctx.beginPath();
+        ctx.arc(x + (cx + 0.5) * (w / 2), y + (cy + 0.5) * (h / 4), r, 0, Math.PI * 2);
+        ctx.fill();
+      }
     return true;
   }
   if (cp >= HATCH_BASE && cp < HATCH_BASE + 16) {
     const level = cp - HATCH_BASE;
-    const p = hatchScale;
-    // lines defined in absolute pixel space so neighbouring cells join up when p divides the cell size
-    // [direction, period, thickness]; periods never drop below 3px so dense levels stay legible
-    const P = Math.max(3, p), P2 = P * 2;
-    const layers = [
-      [], [['/', P2, 1]], [['/', P, 1]], [['/', P, 1], ['\\', P2, 1]], [['/', P, 1], ['\\', P, 1]],
-      [['/', P, 1], ['\\', P, 1], ['-', P, 1]], [['/', P, 1], ['\\', P, 1], ['-', P, 1], ['|', P, 1]],
-      [['/', P, 2], ['\\', P, 2], ['-', P, 1], ['|', P, 1]],
-    ][level] || [];
-    for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) {
-      let on = false;
-      for (const [dir, per, th] of layers) {
-        const v = dir === '/' ? xx + yy : dir === '\\' ? xx - yy + 1000 * per : dir === '-' ? yy : xx;
-        if (((v % per) + per) % per < th) { on = true; break; }
+    const layers = hatchLayers(level, hatchScale);
+    for (let yy = 0; yy < h; yy++)
+      for (let xx = 0; xx < w; xx++) {
+        let on = false;
+        // measured in absolute pixels, so lines join up across cells when the period divides them
+        for (const [direction, period, thickness] of layers) {
+          const v = ACROSS[direction](xx, yy);
+          if (((v % period) + period) % period < thickness) {
+            on = true;
+            break;
+          }
+        }
+        if (on) ctx.fillRect(x + xx, y + yy, 1, 1);
       }
-      if (on) ctx.fillRect(x + xx, y + yy, 1, 1);
-    }
     return true;
   }
   return false;

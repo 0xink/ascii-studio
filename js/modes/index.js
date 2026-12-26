@@ -9,4 +9,15 @@ import halftone from './halftone.js';
 import matrix from './matrix.js';
 import hatch from './hatch.js';
 
-export const modes = { ramp, edge, shape, mosaic, halfblock, quadrant, braille, halftone, matrix, hatch };
+export const modes = {
+  ramp,
+  edge,
+  shape,
+  mosaic,
+  halfblock,
+  quadrant,
+  braille,
+  halftone,
+  matrix,
+  hatch,
+};

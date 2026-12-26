@@ -1,16 +1,34 @@
 // Image filters on the sampled source (one or more samples per cell). Float32 RGB in 0..1.
 import { luma } from './color.js';
 
+const clamp01 = (v) => Math.min(1, Math.max(0, v));
+
 export class Preprocessor {
-  constructor() { this.prev = null; this.key = ''; }
-  reset() { this.prev = null; }
+  constructor() {
+    this.prev = null;
+    this.key = '';
+  }
+  reset() {
+    this.prev = null;
+  }
 
   /** @param {ImageData} img */
   run(img, s) {
-    const w = img.width, h = img.height, n = w * h, d = img.data;
-    if (this.key !== `${w}x${h}`) { this.key = `${w}x${h}`; this.prev = null; this.alloc(n); }
+    const w = img.width;
+    const h = img.height;
+    const n = w * h;
+    const d = img.data;
+    if (this.key !== `${w}x${h}`) {
+      this.key = `${w}x${h}`;
+      this.prev = null;
+      this.alloc(n);
+    }
     let { R, G, B } = this;
-    for (let i = 0, j = 0; i < n; i++, j += 4) { R[i] = d[j] / 255; G[i] = d[j + 1] / 255; B[i] = d[j + 2] / 255; }
+    for (let i = 0, j = 0; i < n; i++, j += 4) {
+      R[i] = d[j] / 255;
+      G[i] = d[j + 1] / 255;
+      B[i] = d[j + 2] / 255;
+    }
 
     if (s.blur > 0) for (const c of [R, G, B]) boxBlur(c, w, h, s.blur, this.tmp);
     if (s.sharpen > 0) {
@@ -26,30 +44,74 @@ export class Preprocessor {
       sobel(L, w, h, this.gx, this.gy);
       for (let i = 0; i < n; i++) {
         const m = Math.min(1, Math.hypot(this.gx[i], this.gy[i])) * s.edgeBoost;
-        R[i] += m; G[i] += m; B[i] += m;
+        R[i] += m;
+        G[i] += m;
+        B[i] += m;
       }
     }
 
     // colour adjustments
-    const hueRad = (s.hue * Math.PI) / 180, ch = Math.cos(hueRad), sh = Math.sin(hueRad);
-    const doHue = s.hue !== 0, sat = s.saturation;
-    const bp = s.blackPoint, wp = Math.max(bp + 0.01, s.whitePoint), lvl = 1 / (wp - bp);
-    const ig = 1 / s.gamma, con = s.contrast, bri = s.brightness, post = s.posterize;
+    const hueRad = (s.hue * Math.PI) / 180;
+    const ch = Math.cos(hueRad);
+    const sh = Math.sin(hueRad);
+    const doHue = s.hue !== 0;
+    const sat = s.saturation;
+    const bp = s.blackPoint;
+    const wp = Math.max(bp + 0.01, s.whitePoint);
+    const lvl = 1 / (wp - bp);
+    const ig = 1 / s.gamma;
+    const con = s.contrast;
+    const bri = s.brightness;
+    const post = s.posterize;
     for (let i = 0; i < n; i++) {
-      let r = R[i], g = G[i], b = B[i];
-      if (doHue) { // rotate in YIQ
-        const y = 0.299 * r + 0.587 * g + 0.114 * b, ii = 0.596 * r - 0.274 * g - 0.322 * b, q = 0.211 * r - 0.523 * g + 0.312 * b;
-        const i2 = ii * ch - q * sh, q2 = ii * sh + q * ch;
-        r = y + 0.956 * i2 + 0.621 * q2; g = y - 0.272 * i2 - 0.647 * q2; b = y - 1.106 * i2 + 1.703 * q2;
+      let r = R[i];
+      let g = G[i];
+      let b = B[i];
+      if (doHue) {
+        // rotate in YIQ
+        const y = 0.299 * r + 0.587 * g + 0.114 * b;
+        const ii = 0.596 * r - 0.274 * g - 0.322 * b;
+        const q = 0.211 * r - 0.523 * g + 0.312 * b;
+        const i2 = ii * ch - q * sh;
+        const q2 = ii * sh + q * ch;
+        r = y + 0.956 * i2 + 0.621 * q2;
+        g = y - 0.272 * i2 - 0.647 * q2;
+        b = y - 1.106 * i2 + 1.703 * q2;
       }
-      if (sat !== 1) { const l = luma(r, g, b); r = l + (r - l) * sat; g = l + (g - l) * sat; b = l + (b - l) * sat; }
-      r = (r - bp) * lvl; g = (g - bp) * lvl; b = (b - bp) * lvl;
-      r = (r - 0.5) * con + 0.5 + bri; g = (g - 0.5) * con + 0.5 + bri; b = (b - 0.5) * con + 0.5 + bri;
-      r = r < 0 ? 0 : r > 1 ? 1 : r; g = g < 0 ? 0 : g > 1 ? 1 : g; b = b < 0 ? 0 : b > 1 ? 1 : b;
-      if (ig !== 1) { r = r ** ig; g = g ** ig; b = b ** ig; }
-      if (post > 1) { const q = post - 1; r = Math.round(r * q) / q; g = Math.round(g * q) / q; b = Math.round(b * q) / q; }
-      if (s.invert) { r = 1 - r; g = 1 - g; b = 1 - b; }
-      R[i] = r; G[i] = g; B[i] = b;
+      if (sat !== 1) {
+        const l = luma(r, g, b);
+        r = l + (r - l) * sat;
+        g = l + (g - l) * sat;
+        b = l + (b - l) * sat;
+      }
+      r = (r - bp) * lvl;
+      g = (g - bp) * lvl;
+      b = (b - bp) * lvl;
+      r = (r - 0.5) * con + 0.5 + bri;
+      g = (g - 0.5) * con + 0.5 + bri;
+      b = (b - 0.5) * con + 0.5 + bri;
+      r = clamp01(r);
+      g = clamp01(g);
+      b = clamp01(b);
+      if (ig !== 1) {
+        r = r ** ig;
+        g = g ** ig;
+        b = b ** ig;
+      }
+      if (post > 1) {
+        const q = post - 1;
+        r = Math.round(r * q) / q;
+        g = Math.round(g * q) / q;
+        b = Math.round(b * q) / q;
+      }
+      if (s.invert) {
+        r = 1 - r;
+        g = 1 - g;
+        b = 1 - b;
+      }
+      R[i] = r;
+      G[i] = g;
+      B[i] = b;
     }
 
     if (s.temporal > 0) {
@@ -96,11 +158,17 @@ export function boxBlur(c, w, h, r, tmp) {
 
 export function sobel(L, w, h, gx, gy) {
   const at = (x, y) => L[Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x))];
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const a = at(x - 1, y - 1), b = at(x, y - 1), c = at(x + 1, y - 1);
-    const d = at(x - 1, y), f = at(x + 1, y);
-    const g = at(x - 1, y + 1), hh = at(x, y + 1), i = at(x + 1, y + 1);
-    gx[y * w + x] = (c + 2 * f + i - a - 2 * d - g) / 4;
-    gy[y * w + x] = (g + 2 * hh + i - a - 2 * b - c) / 4;
-  }
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const a = at(x - 1, y - 1);
+      const b = at(x, y - 1);
+      const c = at(x + 1, y - 1);
+      const d = at(x - 1, y);
+      const f = at(x + 1, y);
+      const g = at(x - 1, y + 1);
+      const hh = at(x, y + 1);
+      const i = at(x + 1, y + 1);
+      gx[y * w + x] = (c + 2 * f + i - a - 2 * d - g) / 4;
+      gy[y * w + x] = (g + 2 * hh + i - a - 2 * b - c) / 4;
+    }
 }

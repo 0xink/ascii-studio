@@ -17,12 +17,13 @@ export default {
     const hysteresis = steady ? s.hysteresis : 0;
     applyHysteresis(state, 'prevQ', field, levels, q, levels - 1, hysteresis);
     const a = [0, 0, 0, 0];
-    for (let y = 0, i = 0; y < rows; y++) for (let x = 0; x < cols; x++, i++) {
-      cellAvg(img, x, y, sx, sy, a);
-      grid.glyph[i] = ramp[q[i]];
-      grid.tone[i] = a[3];
-      colorize(a[0], a[1], a[2], a[3], x, y, grid.fg, i * 4);
-      grid.fg[i * 4 + 3] = 255;
-    }
+    for (let y = 0, i = 0; y < rows; y++)
+      for (let x = 0; x < cols; x++, i++) {
+        cellAvg(img, x, y, sx, sy, a);
+        grid.glyph[i] = ramp[q[i]];
+        grid.tone[i] = a[3];
+        colorize(a[0], a[1], a[2], a[3], x, y, grid.fg, i * 4);
+        grid.fg[i * 4 + 3] = 255;
+      }
   },
 };

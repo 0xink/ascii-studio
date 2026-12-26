@@ -4,12 +4,18 @@ import { $ } from './dom.js';
 
 export function initSplit({ app, renderer, pipe, src, settings }) {
   const orig = $('orig');
-  $('split').onchange = () => { $('splitter').hidden = !$('split').checked; drawSplit(); };
+  $('split').onchange = () => {
+    $('splitter').hidden = !$('split').checked;
+    drawSplit();
+  };
   $('splitView').onchange = () => drawSplit();
   const splitter = $('splitter');
   let dragging = false;
   const drop = () => (dragging = false);
-  splitter.addEventListener('pointerdown', (e) => { dragging = true; splitter.setPointerCapture(e.pointerId); });
+  splitter.addEventListener('pointerdown', (e) => {
+    dragging = true;
+    splitter.setPointerCapture(e.pointerId);
+  });
   splitter.addEventListener('pointerup', drop);
   splitter.addEventListener('pointercancel', drop);
   splitter.addEventListener('pointermove', (e) => {
@@ -20,13 +26,15 @@ export function initSplit({ app, renderer, pipe, src, settings }) {
   });
 
   const scratch = () => document.createElement('canvas');
-  const filtered = scratch(), halves = [scratch(), scratch()]; // reused on every redraw
+  const filtered = scratch();
+  const halves = [scratch(), scratch()]; // reused on every redraw
 
   /** The picture after the filters, before it is turned into characters. */
   function drawFiltered(c, w, h) {
     const img = pipe.lastImg;
     const data = new ImageData(img.w, img.h);
-    for (let i = 0; i < img.w * img.h; i++) data.data.set([img.R[i] * 255, img.G[i] * 255, img.B[i] * 255, 255], i * 4);
+    for (let i = 0; i < img.w * img.h; i++)
+      data.data.set([img.R[i] * 255, img.G[i] * 255, img.B[i] * 255, 255], i * 4);
     filtered.width = img.w;
     filtered.height = img.h;
     filtered.getContext('2d').putImageData(data, 0, 0);
@@ -40,8 +48,12 @@ export function initSplit({ app, renderer, pipe, src, settings }) {
     if (!on) return;
     const [W, H] = renderer.size;
     const scale = Math.min(1, 1280 / W);
-    const w = Math.round(W * scale), h = Math.round(H * scale);
-    if (orig.width !== w || orig.height !== h) { orig.width = w; orig.height = h; }
+    const w = Math.round(W * scale);
+    const h = Math.round(H * scale);
+    if (orig.width !== w || orig.height !== h) {
+      orig.width = w;
+      orig.height = h;
+    }
     const c = orig.getContext('2d');
     c.fillStyle = '#000';
     c.fillRect(0, 0, w, h);

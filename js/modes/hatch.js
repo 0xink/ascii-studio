@@ -16,12 +16,13 @@ export default {
     const field = (state.field = cellField(img, cols, rows, sx, sy, state.field));
     const q = (state.q = quantize(field, cols, rows, LEVELS, s.dither, s.ditherStrength, state.q));
     const a = [0, 0, 0, 0];
-    for (let y = 0, i = 0; y < rows; y++) for (let x = 0; x < cols; x++, i++) {
-      cellAvg(img, x, y, sx, sy, a);
-      grid.glyph[i] = idx[q[i]];
-      grid.tone[i] = a[3];
-      colorize(a[0], a[1], a[2], a[3], x, y, grid.fg, i * 4);
-      grid.fg[i * 4 + 3] = 255;
-    }
+    for (let y = 0, i = 0; y < rows; y++)
+      for (let x = 0; x < cols; x++, i++) {
+        cellAvg(img, x, y, sx, sy, a);
+        grid.glyph[i] = idx[q[i]];
+        grid.tone[i] = a[3];
+        colorize(a[0], a[1], a[2], a[3], x, y, grid.fg, i * 4);
+        grid.fg[i * 4 + 3] = 255;
+      }
   },
 };

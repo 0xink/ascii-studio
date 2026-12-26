@@ -6,7 +6,18 @@ import { drawDemo } from './demo.js';
 import { $, toast, download } from './dom.js';
 
 /** `view` returns the settings as drawn (themed); `fail` records an error and shows it. */
-export function initExports({ app, src, video, pipe, renderer, out, settings, view, processNow, fail }) {
+export function initExports({
+  app,
+  src,
+  video,
+  pipe,
+  renderer,
+  out,
+  settings,
+  view,
+  processNow,
+  fail,
+}) {
   const baseName = () => `${src.name || 'ascii'}-${settings.mode}`;
   const drawFrame = (result, time) => renderer.render({ ...result, s: view(), time });
 
@@ -45,7 +56,9 @@ export function initExports({ app, src, video, pipe, renderer, out, settings, vi
       const seconds = isVideo ? src.duration : settings.liveSeconds;
       const total = Math.max(1, Math.floor(seconds * fps + 1e-6));
       // a loop drops its last frames and fades them into the first ones instead
-      const fade = isVideo ? Math.min(Math.floor(total / 2), Math.round(settings.loopFade * fps)) : 0;
+      const fade = isVideo
+        ? Math.min(Math.floor(total / 2), Math.round(settings.loopFade * fps))
+        : 0;
       const count = total - fade;
       const tail = fade ? await src.tailVideo() : null;
       for (let k = 0; k < count; k++) {
@@ -173,7 +186,10 @@ export function initExports({ app, src, video, pipe, renderer, out, settings, vi
     const html = gridToHTML(app.result.grid, app.result.atlas, settings);
     const as = (type) => new Blob([html], { type });
     try {
-      const item = new ClipboardItem({ 'text/html': as('text/html'), 'text/plain': as('text/plain') });
+      const item = new ClipboardItem({
+        'text/html': as('text/html'),
+        'text/plain': as('text/plain'),
+      });
       await navigator.clipboard.write([item]);
     } catch {
       await navigator.clipboard.writeText(html); // not every browser can copy HTML

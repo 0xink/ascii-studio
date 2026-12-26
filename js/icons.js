@@ -8,4 +8,5 @@ const PATHS = {
   sound: 'M0 4h2l4-3v10L2 8H0zM7.5 4H9v4H7.5zM10 2h1.5v8H10z',
 };
 
-export const icon = (name) => `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="${PATHS[name]}"/></svg>`;
+export const icon = (name) =>
+  `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="${PATHS[name]}"/></svg>`;

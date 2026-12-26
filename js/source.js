@@ -3,7 +3,10 @@
 function decodeVideo(video, url) {
   return new Promise((resolve, reject) => {
     video.onloadeddata = () => resolve();
-    video.onerror = () => reject(new Error('Could not decode this video in the browser (try H.264/VP9/AV1 in MP4/WebM)'));
+    video.onerror = () =>
+      reject(
+        new Error('Could not decode this video in the browser (try H.264/VP9/AV1 in MP4/WebM)'),
+      );
     video.src = url;
   });
 }
@@ -11,24 +14,32 @@ function decodeVideo(video, url) {
 async function decodeImage(url) {
   const img = new Image();
   img.src = url;
-  await img.decode().catch(() => { throw new Error('Could not read this image'); });
+  await img.decode().catch(() => {
+    throw new Error('Could not read this image');
+  });
   return img;
 }
 
 export class Source {
   constructor(video) {
-    this.video = video;          // persistent <video> element
-    this.kind = 'none';          // none | video | image | webcam
-    this.el = null;              // element to sample from
+    this.video = video; // persistent <video> element
+    this.kind = 'none'; // none | video | image | webcam
+    this.el = null; // element to sample from
     this.url = null;
     this.name = '';
     this.stream = null;
   }
 
-  get duration() { return this.kind === 'video' ? this.video.duration || 0 : 0; }
+  get duration() {
+    return this.kind === 'video' ? this.video.duration || 0 : 0;
+  }
 
   stopWebcam() {
-    if (this.stream) { this.stream.getTracks().forEach((t) => t.stop()); this.stream = null; this.video.srcObject = null; }
+    if (this.stream) {
+      this.stream.getTracks().forEach((t) => t.stop());
+      this.stream = null;
+      this.video.srcObject = null;
+    }
   }
 
   /** Opens a picked file. If the browser cannot read it, whatever was showing stays. */
@@ -69,7 +80,10 @@ export class Source {
 
   async startWebcam() {
     this.stopWebcam();
-    this.stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    this.stream = await navigator.mediaDevices.getUserMedia({
+      video: { width: { ideal: 1280 }, height: { ideal: 720 } },
+      audio: false,
+    });
     const v = this.video;
     v.removeAttribute('src');
     v.srcObject = this.stream;
@@ -88,8 +102,13 @@ export class Source {
         v.removeEventListener('seeked', done);
         if (v.requestVideoFrameCallback) {
           let fired = false;
-          v.requestVideoFrameCallback(() => { fired = true; res(); });
-          setTimeout(() => { if (!fired) res(); }, 120); // paused videos may not fire rVFC after seek
+          v.requestVideoFrameCallback(() => {
+            fired = true;
+            res();
+          });
+          setTimeout(() => {
+            if (!fired) res();
+          }, 120); // paused videos may not fire rVFC after seek
         } else res();
       };
       v.addEventListener('seeked', done);
@@ -103,7 +122,10 @@ export class Source {
     const t = document.createElement('video');
     t.muted = true;
     t.src = this.video.src;
-    await new Promise((res, rej) => { t.onloadeddata = res; t.onerror = rej; });
+    await new Promise((res, rej) => {
+      t.onloadeddata = res;
+      t.onerror = rej;
+    });
     this._tail = t;
     return t;
   }

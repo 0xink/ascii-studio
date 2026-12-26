@@ -3,7 +3,9 @@
 
 export const VS = `#version 300 es
 in vec2 aPos;
-void main() { gl_Position = vec4(aPos, 0.0, 1.0); }`;
+void main() {
+  gl_Position = vec4(aPos, 0.0, 1.0);
+}`;
 
 export const GLYPH_FS = `#version 300 es
 precision highp float;
@@ -32,7 +34,10 @@ void main() {
     if (uDotShape == 0) d = length(p);
     else if (uDotShape == 1) d = (abs(p.x) + abs(p.y)) * 0.75;
     else if (uDotShape == 2) d = max(abs(p.x), abs(p.y)) * 1.1;
-    else { d = abs(p.y); r = c.b * uDotScale * uCell.y * 0.5; }
+    else {
+      d = abs(p.y);
+      r = c.b * uDotScale * uCell.y * 0.5;
+    }
     mask = clamp(r - d + 0.5, 0.0, 1.0) * step(0.004, c.b);
   } else {
     vec2 p = local - uCell * 0.5;
@@ -123,7 +128,11 @@ uniform vec2 uSize;
 uniform float uCurv, uVignette, uChroma, uScan, uScanPeriod, uGrain, uFlicker, uTime;
 uniform bool uPaper;
 out vec4 outColor;
-float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float hash(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
 void main() {
   vec2 uv = gl_FragCoord.xy / uSize;
   vec2 cc = uv * 2.0 - 1.0;
@@ -131,7 +140,10 @@ void main() {
     vec2 off = cc.yx * cc.yx * uCurv;
     cc = cc * (1.0 + off);
     uv = cc * 0.5 + 0.5;
-    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) { outColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
+      outColor = vec4(0.0, 0.0, 0.0, 1.0);
+      return;
+    }
   }
   vec4 c;
   if (uChroma > 0.0) {
@@ -147,7 +159,8 @@ void main() {
   }
   if (uVignette > 0.0) {
     float v = 1.0 - dot(cc * 0.75, cc * 0.75);
-    c.rgb *= mix(1.0, clamp(v, 0.0, 1.0), min(1.0, uVignette)) * (1.0 + max(0.0, uVignette - 1.0) * (v - 1.0));
+    float extra = 1.0 + max(0.0, uVignette - 1.0) * (v - 1.0);
+    c.rgb *= mix(1.0, clamp(v, 0.0, 1.0), min(1.0, uVignette)) * extra;
   }
   if (uGrain > 0.0) c.rgb += (hash(gl_FragCoord.xy + fract(uTime) * 1000.0) - 0.5) * uGrain;
   if (uFlicker > 0.0) c.rgb *= 1.0 - uFlicker * hash(vec2(floor(uTime * 30.0), 7.0));

@@ -16,14 +16,18 @@ export function gridToText(grid, atlas, { ansi = false, withBg = false } = {}) {
   const { cols, rows, glyph, fg, bg } = grid;
   const lines = [];
   for (let y = 0; y < rows; y++) {
-    let line = '', last = '';
+    let line = '';
+    let last = '';
     for (let x = 0; x < cols; x++) {
       const i = y * cols + x;
       const ch = cellChar(atlas, glyph[i]);
       if (ansi) {
         let code = `38;2;${fg[i * 4]};${fg[i * 4 + 1]};${fg[i * 4 + 2]}`;
         if (withBg && bg[i * 4 + 3]) code += `;48;2;${bg[i * 4]};${bg[i * 4 + 1]};${bg[i * 4 + 2]}`;
-        if (code !== last && (ch !== ' ' || withBg)) { line += `\x1b[${code}m`; last = code; }
+        if (code !== last && (ch !== ' ' || withBg)) {
+          line += `\x1b[${code}m`;
+          last = code;
+        }
       }
       line += ch;
     }
@@ -35,24 +39,38 @@ export function gridToText(grid, atlas, { ansi = false, withBg = false } = {}) {
 
 export function gridToHTML(grid, atlas, s) {
   const { cols, rows, glyph, fg } = grid;
-  const esc = (c) => (c === '<' ? '&lt;' : c === '>' ? '&gt;' : c === '&' ? '&amp;' : c);
-  let html = `<pre style="background:${s.bg};font-family:${s.font},monospace;line-height:1;font-size:12px">`;
+  const entities = { '<': '&lt;', '>': '&gt;', '&': '&amp;' };
+  const escape = (c) => entities[c] ?? c;
+  const font = `font-family:${s.font},monospace;line-height:1;font-size:12px`;
+  let html = `<pre style="background:${s.bg};${font}">`;
   for (let y = 0; y < rows; y++) {
     let last = null;
     for (let x = 0; x < cols; x++) {
       const i = y * cols + x;
       const col = `rgb(${fg[i * 4]},${fg[i * 4 + 1]},${fg[i * 4 + 2]})`;
-      if (col !== last) { if (last) html += '</span>'; html += `<span style="color:${col}">`; last = col; }
-      html += esc(cellChar(atlas, glyph[i]));
+      if (col !== last) {
+        if (last) html += '</span>';
+        html += `<span style="color:${col}">`;
+        last = col;
+      }
+      html += escape(cellChar(atlas, glyph[i]));
     }
     html += '</span>\n';
   }
   return html + '</pre>';
 }
 
-/** Streaming builder for the `.frames` file: "ASCIIWALL <fps>" then frames separated by a \f line. */
+/** Builds a `.frames` file: "ASCIIWALL <fps>", then frames separated by a \f line. */
 export class FramesWriter {
-  constructor(fps) { this.parts = [`ASCIIWALL ${Math.round(fps)}\n`]; this.count = 0; }
-  add(text) { this.parts.push((this.count ? '\n\f\n' : '') + text); this.count++; }
-  blob() { return new Blob([...this.parts, '\n'], { type: 'text/plain' }); }
+  constructor(fps) {
+    this.parts = [`ASCIIWALL ${Math.round(fps)}\n`];
+    this.count = 0;
+  }
+  add(text) {
+    this.parts.push((this.count ? '\n\f\n' : '') + text);
+    this.count++;
+  }
+  blob() {
+    return new Blob([...this.parts, '\n'], { type: 'text/plain' });
+  }
 }

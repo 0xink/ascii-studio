@@ -43,12 +43,16 @@ test('Oklab lightness and luma run from black to white', () => {
 });
 
 test('dithering only emits valid levels and keeps average brightness', () => {
-  const w = 32, h = 32;
+  const w = 32;
+  const h = 32;
   const flat = new Float32Array(w * h).fill(0.5);
   for (const method of ['fs', 'bayer4']) {
     const out = quantize(flat.slice(), w, h, 2, method);
     assert.equal(out.length, w * h);
-    assert.ok(out.every((v) => v === 0 || v === 1), method);
+    assert.ok(
+      out.every((v) => v === 0 || v === 1),
+      method,
+    );
     const mean = out.reduce((a, v) => a + v, 0) / out.length;
     assert.ok(Math.abs(mean - 0.5) < 0.08, `${method} mean ${mean}`);
   }
@@ -72,18 +76,36 @@ test('auto rows keep the source aspect ratio', () => {
 });
 
 // a three-glyph atlas is enough to drive a mode and the text exports without a GPU
-const atlas = { cps: [32, 46, 64], index: new Map([[32, 0], [46, 1], [64, 2]]), coverage: [0, 0.2, 1] };
+const atlas = {
+  cps: [32, 46, 64],
+  index: new Map([
+    [32, 0],
+    [46, 1],
+    [64, 2],
+  ]),
+  coverage: [0, 0.2, 1],
+};
 const emptyGrid = (cols, rows) => ({
-  cols, rows,
-  glyph: new Uint16Array(cols * rows), tone: new Float32Array(cols * rows),
-  fg: new Uint8Array(cols * rows * 4), bg: new Uint8Array(cols * rows * 4),
+  cols,
+  rows,
+  glyph: new Uint16Array(cols * rows),
+  tone: new Float32Array(cols * rows),
+  fg: new Uint8Array(cols * rows * 4),
+  bg: new Uint8Array(cols * rows * 4),
 });
 
 test('the ramp mode picks denser characters for brighter cells', () => {
   const L = new Float32Array([0, 0.5, 1]);
   const grid = emptyGrid(3, 1);
   ramp.render({
-    img: { R: L, G: L, B: L, L, w: 3 }, cols: 3, rows: 1, sx: 1, sy: 1, atlas, grid, state: {},
+    img: { R: L, G: L, B: L, L, w: 3 },
+    cols: 3,
+    rows: 1,
+    sx: 1,
+    sy: 1,
+    atlas,
+    grid,
+    state: {},
     s: { ...DEFAULTS, _rampStr: ' .@', hysteresis: 0 },
     colorize: (r, g, b, t, x, y, out, i) => out.set([255, 255, 255], i),
   });
@@ -95,7 +117,10 @@ test('text exports keep the rows, escape HTML and only repeat colour codes on a 
   grid.glyph.set([2, 2, 0, 1]);
   grid.fg.fill(255);
   assert.equal(gridToText(grid, atlas), '@@\n .');
-  assert.equal(gridToText(grid, atlas, { ansi: true }).split('\n')[0], '\x1b[38;2;255;255;255m@@\x1b[0m');
+  assert.equal(
+    gridToText(grid, atlas, { ansi: true }).split('\n')[0],
+    '\x1b[38;2;255;255;255m@@\x1b[0m',
+  );
   const angle = { cps: [60] };
   assert.match(gridToHTML(emptyGrid(1, 1), angle, DEFAULTS), /&lt;/);
 });
@@ -105,7 +130,8 @@ test('shortcuts leave keys to the control that has focus', () => {
   assert.equal(shortcut(' ', focused('body')), 'play');
   assert.equal(shortcut('ArrowLeft', focused('button')), 'back');
   assert.equal(shortcut(' ', focused('button')), null);
-  for (const tag of ['input', 'select', 'textarea']) assert.equal(shortcut('s', focused(tag)), null, tag);
+  for (const tag of ['input', 'select', 'textarea'])
+    assert.equal(shortcut('s', focused(tag)), null, tag);
 });
 
 // Draws one flat brightness. Glyphs start out of range, so a cell a mode never writes shows up.
@@ -162,7 +188,10 @@ test('every mode draws black and white differently, with its own characters', (t
       const [black, white] = [0, 1].map((level) => drawFlat(mode, level, colorMode));
       const label = `${name} in ${colorMode}`;
       for (const { grid, chars } of [black, white]) {
-        assert.ok(grid.glyph.every((g) => g < chars.length), label);
+        assert.ok(
+          grid.glyph.every((g) => g < chars.length),
+          label,
+        );
       }
       // in one colour, brightness shows in the characters. Mosaic is the exception: one block
       if (colorMode === 'mono' && name !== 'mosaic') {

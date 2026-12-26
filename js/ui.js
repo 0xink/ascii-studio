@@ -34,14 +34,23 @@ export class SettingsUI {
     name.className = 'name';
     name.textContent = c.label;
     row.append(name);
-    let input, out;
-    const emit = (v) => { this.s[c.key] = v; if (out) out.value = fmt(c, v); this.onChange(c.key, v); this.updateVisibility(); };
+    let input;
+    let out;
+    const emit = (v) => {
+      this.s[c.key] = v;
+      if (out) out.value = fmt(c, v);
+      this.onChange(c.key, v);
+      this.updateVisibility();
+    };
     if (c.type === 'range') {
       input = document.createElement('input');
       Object.assign(input, { type: 'range', min: c.min, max: c.max, step: c.step });
       out = document.createElement('output');
       input.addEventListener('input', () => emit(parseFloat(input.value)));
-      input.addEventListener('dblclick', () => { input.value = c.default; emit(c.default); });
+      input.addEventListener('dblclick', () => {
+        input.value = c.default;
+        emit(c.default);
+      });
       row.append(input, out);
     } else if (c.type === 'select') {
       input = document.createElement('select');

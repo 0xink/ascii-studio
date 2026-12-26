@@ -1,109 +1,159 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ASCII Studio</title>
-<script src="ui/theme-boot.js"></script>
-<link rel="stylesheet" href="css/style.css">
-<script type="module" src="ui/theme-toggle.js"></script>
-<script type="module" src="ui/menu.js"></script>
-<script type="module" src="ui/command-palette.js"></script>
-<script type="module" src="ui/splash-screen.js"></script>
-</head>
-<body>
-<splash-screen heading="ascii-studio" source="#out">
-  <p>Turn video, images or your webcam into ASCII. Nothing leaves your computer.</p>
-  <div class="actions">
-    <button class="btn primary" data-enter autofocus>Enter studio</button>
-    <label class="btn">Open a file<input id="splashFile" type="file" accept="video/*,image/*" hidden></label>
-  </div>
-  <p><kbd>Enter</kbd> to start · <kbd>Ctrl</kbd> <kbd>K</kbd> for commands</p>
-  <theme-toggle></theme-toggle>
-</splash-screen>
-
-<header id="topbar">
-  <div class="brand">ascii-studio<span>_</span></div>
-  <ui-menu label="Import">
-    <label class="btn">Open file<small>Video or image. You can also drop it on the page.</small><input id="file" type="file" accept="video/*,image/*" hidden></label>
-    <button id="webcam" class="btn">Webcam<small>Live ASCII from your camera.</small></button>
-    <hr>
-    <label class="btn">Settings (.json)<small>Load a look you saved earlier.</small><input id="importJson" type="file" accept="application/json,.json" hidden></label>
-  </ui-menu>
-  <ui-menu label="Export">
-    <button id="exportPng" class="btn">PNG<small>The current frame as an image.</small></button>
-    <button id="exportGif" class="btn">GIF<small>A short looping animation.</small></button>
-    <button id="exportVideo" class="btn">Video<small>MP4 or WebM.</small></button>
-    <hr>
-    <button id="copyText" class="btn">Copy as text<small>Plain characters.</small></button>
-    <button id="copyAnsi" class="btn">Copy as ANSI<small>Coloured text for terminals.</small></button>
-    <button id="copyHtml" class="btn">Copy as HTML<small>Coloured text for web pages.</small></button>
-    <hr>
-    <button id="exportFrames" class="btn">.frames<small>A niche text animation format, made to run ASCII wallpaper in a terminal. It needs its own player; most people want Video or GIF.</small></button>
-    <button id="exportJson" class="btn">Settings (.json)<small>Save this look to load or share later.</small></button>
-  </ui-menu>
-  <button id="commands" class="btn" title="Command palette">Commands <kbd>Ctrl K</kbd></button>
-  <theme-toggle></theme-toggle>
-</header>
-
-<main>
-  <section id="stage">
-    <div id="viewport">
-      <div id="frame">
-        <canvas id="out"></canvas>
-        <canvas id="orig"></canvas>
-        <div id="splitter" hidden><span></span></div>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ASCII Studio</title>
+    <script src="ui/theme-boot.js"></script>
+    <link rel="stylesheet" href="css/style.css" />
+    <script type="module" src="ui/theme-toggle.js"></script>
+    <script type="module" src="ui/menu.js"></script>
+    <script type="module" src="ui/command-palette.js"></script>
+    <script type="module" src="ui/splash-screen.js"></script>
+  </head>
+  <body>
+    <splash-screen heading="ascii-studio" source="#out">
+      <p>Turn video, images or your webcam into ASCII. Nothing leaves your computer.</p>
+      <div class="actions">
+        <button class="btn primary" data-enter autofocus>Enter studio</button>
+        <label class="btn"
+          >Open a file<input id="splashFile" type="file" accept="video/*,image/*" hidden
+        /></label>
       </div>
-      <div id="hud"></div>
-    </div>
-    <div id="transport">
-      <button id="play" class="btn icon" title="Play / pause (Space)" aria-label="Play or pause"></button>
-      <button id="stepBack" class="btn icon" title="Previous frame (←)" aria-label="Previous frame"></button>
-      <button id="stepFwd" class="btn icon" title="Next frame (→)" aria-label="Next frame"></button>
-      <div id="timeline">
-          <input id="scrub" type="range" min="0" max="1" step="0.001" value="0">
+      <p><kbd>Enter</kbd> to start · <kbd>Ctrl</kbd> <kbd>K</kbd> for commands</p>
+      <theme-toggle></theme-toggle>
+    </splash-screen>
+
+    <header id="topbar">
+      <div class="brand">ascii-studio<span>_</span></div>
+      <ui-menu label="Import">
+        <label class="btn"
+          >Open file<small>Video or image. You can also drop it on the page.</small
+          ><input id="file" type="file" accept="video/*,image/*" hidden
+        /></label>
+        <button id="webcam" class="btn">Webcam<small>Live ASCII from your camera.</small></button>
+        <hr />
+        <label class="btn"
+          >Settings (.json)<small>Load a look you saved earlier.</small
+          ><input id="importJson" type="file" accept="application/json,.json" hidden
+        /></label>
+      </ui-menu>
+      <ui-menu label="Export">
+        <button id="exportPng" class="btn">PNG<small>The current frame as an image.</small></button>
+        <button id="exportGif" class="btn">GIF<small>A short looping animation.</small></button>
+        <button id="exportVideo" class="btn">Video<small>MP4 or WebM.</small></button>
+        <hr />
+        <button id="copyText" class="btn">Copy as text<small>Plain characters.</small></button>
+        <button id="copyAnsi" class="btn">
+          Copy as ANSI<small>Coloured text for terminals.</small>
+        </button>
+        <button id="copyHtml" class="btn">
+          Copy as HTML<small>Coloured text for web pages.</small>
+        </button>
+        <hr />
+        <button id="exportFrames" class="btn">
+          .frames<small
+            >A niche text animation format, made to run ASCII wallpaper in a terminal. It needs its
+            own player; most people want Video or GIF.</small
+          >
+        </button>
+        <button id="exportJson" class="btn">
+          Settings (.json)<small>Save this look to load or share later.</small>
+        </button>
+      </ui-menu>
+      <button id="commands" class="btn" title="Command palette">Commands <kbd>Ctrl K</kbd></button>
+      <theme-toggle></theme-toggle>
+    </header>
+
+    <main>
+      <section id="stage">
+        <div id="viewport">
+          <div id="frame">
+            <canvas id="out"></canvas>
+            <canvas id="orig"></canvas>
+            <div id="splitter" hidden><span></span></div>
+          </div>
+          <div id="hud"></div>
+        </div>
+        <div id="transport">
+          <button
+            id="play"
+            class="btn icon"
+            title="Play / pause (Space)"
+            aria-label="Play or pause"
+          ></button>
+          <button
+            id="stepBack"
+            class="btn icon"
+            title="Previous frame (←)"
+            aria-label="Previous frame"
+          ></button>
+          <button
+            id="stepFwd"
+            class="btn icon"
+            title="Next frame (→)"
+            aria-label="Next frame"
+          ></button>
+          <div id="timeline">
+            <input id="scrub" type="range" min="0" max="1" step="0.001" value="0" />
+          </div>
+          <span id="time">0:00.00 / 0:00.00</span>
+          <button
+            id="mute"
+            class="btn icon"
+            title="Toggle audio"
+            aria-label="Toggle audio"
+          ></button>
+          <label class="chk" title="A/B split view (B)"
+            ><input id="split" type="checkbox" /> A/B</label
+          >
+          <select id="splitView" class="btn" title="What the A side shows">
+            <option value="orig">Original</option>
+            <option value="filtered">Filtered</option>
+          </select>
+          <label class="chk" title="Show performance HUD"
+            ><input id="hudToggle" type="checkbox" /> HUD</label
+          >
+        </div>
+      </section>
+
+      <aside id="panel">
+        <div class="panel-tools">
+          <select id="preset" class="btn" title="Presets"></select>
+          <button id="randomize" class="btn" title="Randomize the look">Randomize</button>
+        </div>
+        <div id="quick"></div>
+        <details id="advanced">
+          <summary>Advanced</summary>
+          <div class="panel-tools">
+            <button id="savePreset" class="btn">Save preset</button>
+            <button id="delPreset" class="btn">Delete preset</button>
+            <button id="reset" class="btn">Reset</button>
+          </div>
+          <div class="panel-tools">
+            <button id="extractPalette" class="btn" title="k-means palette from the current frame">
+              Extract palette from frame
+            </button>
+          </div>
+          <div id="controls"></div>
+          <p class="tip">Double-click a slider to reset it.</p>
+        </details>
+      </aside>
+    </main>
+
+    <command-palette></command-palette>
+
+    <div id="modal" hidden>
+      <div class="box">
+        <h2 id="modalTitle">Exporting…</h2>
+        <progress id="progress" max="1" value="0"></progress>
+        <p id="modalText"></p>
+        <button id="cancelExport" class="btn">Cancel</button>
       </div>
-      <span id="time">0:00.00 / 0:00.00</span>
-      <button id="mute" class="btn icon" title="Toggle audio" aria-label="Toggle audio"></button>
-      <label class="chk" title="A/B split view (B)"><input id="split" type="checkbox"> A/B</label>
-      <select id="splitView" class="btn" title="What the A side shows"><option value="orig">Original</option><option value="filtered">Filtered</option></select>
-      <label class="chk" title="Show performance HUD"><input id="hudToggle" type="checkbox"> HUD</label>
     </div>
-  </section>
+    <div id="toast" hidden></div>
 
-  <aside id="panel">
-    <div class="panel-tools">
-      <select id="preset" class="btn" title="Presets"></select>
-      <button id="randomize" class="btn" title="Randomize the look">Randomize</button>
-    </div>
-    <div id="quick"></div>
-    <details id="advanced">
-      <summary>Advanced</summary>
-      <div class="panel-tools">
-        <button id="savePreset" class="btn">Save preset</button>
-        <button id="delPreset" class="btn">Delete preset</button>
-        <button id="reset" class="btn">Reset</button>
-      </div>
-      <div class="panel-tools"><button id="extractPalette" class="btn" title="k-means palette from the current frame">Extract palette from frame</button></div>
-      <div id="controls"></div>
-      <p class="tip">Double-click a slider to reset it.</p>
-    </details>
-  </aside>
-</main>
-
-<command-palette></command-palette>
-
-<div id="modal" hidden>
-  <div class="box">
-    <h2 id="modalTitle">Exporting…</h2>
-    <progress id="progress" max="1" value="0"></progress>
-    <p id="modalText"></p>
-    <button id="cancelExport" class="btn">Cancel</button>
-  </div>
-</div>
-<div id="toast" hidden></div>
-
-<video id="video" muted playsinline crossorigin="anonymous" hidden></video>
-<script type="module" src="js/main.js"></script>
-</body>
+    <video id="video" muted playsinline crossorigin="anonymous" hidden></video>
+    <script type="module" src="js/main.js"></script>
+  </body>
 </html>
