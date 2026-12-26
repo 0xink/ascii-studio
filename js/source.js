@@ -36,7 +36,7 @@ export class Source {
     const v = this.video;
     v.srcObject = null;
     v.src = url;
-    v.loop = false;
+    v.loop = true; // a trimmed range is looped by the render loop instead
     v.playsInline = true;
     await new Promise((res, rej) => {
       v.onloadeddata = () => res();

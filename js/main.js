@@ -150,9 +150,22 @@ function afterLoad() {
   app.lastVideoTime = -1;
   if (src.kind === 'video') video.play().catch(() => {});
   updatePlayButton();
+  updateWebcamButton();
 }
 $('file').onchange = $('splashFile').onchange = (e) => { if (e.target.files[0]) openFile(e.target.files[0]); e.target.value = ''; };
-$('webcam').onclick = async () => { try { await src.startWebcam(); afterLoad(); } catch (e) { fatal(e); } };
+$('webcam').onclick = async () => {
+  if (src.kind === 'webcam') {
+    src.stopWebcam();
+    src.kind = 'demo'; src.el = demo; src.name = 'demo';
+    return afterLoad();
+  }
+  try { await src.startWebcam(); afterLoad(); } catch (e) { fatal(e); }
+};
+function updateWebcamButton() {
+  const on = src.kind === 'webcam';
+  $('webcam').firstChild.textContent = on ? 'Stop webcam' : 'Webcam';
+  $('webcam').querySelector('small').textContent = on ? 'Turns the camera off.' : 'Live ASCII from your camera.';
+}
 document.addEventListener('dragover', (e) => { e.preventDefault(); document.body.classList.add('dragging'); });
 document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('dragging'); });
 document.addEventListener('drop', (e) => { e.preventDefault(); document.body.classList.remove('dragging'); const f = e.dataTransfer.files[0]; if (f) openFile(f); });
@@ -271,7 +284,6 @@ function tick(ts) {
     }
     else if (src.kind === 'video') {
       if (!video.paused && (src.outPoint || src.inPoint) && (video.currentTime >= src.trimOut || video.currentTime < src.trimIn - 0.05)) video.currentTime = src.trimIn;
-      if (!video.paused && !src.outPoint && video.ended) { video.currentTime = src.trimIn; video.play(); }
       if (video.currentTime !== app.lastVideoTime) { app.lastVideoTime = video.currentTime; app.needProcess = true; }
     } else if (src.kind === 'webcam') app.needProcess = true;
     if (app.result?.animated) {
@@ -481,7 +493,7 @@ palette.commands = () => {
   const list = [];
   const add = (group, title, run, number) => list.push({ group, title, run, number });
   const click = (group, title, id) => add(group, title, () => $(id).click());
-  click('Import', 'Open file', 'file'); click('Import', 'Use webcam', 'webcam'); click('Import', 'Load settings', 'importJson');
+  click('Import', 'Open file', 'file'); click('Import', src.kind === 'webcam' ? 'Stop webcam' : 'Use webcam', 'webcam'); click('Import', 'Load settings', 'importJson');
   for (const [title, id] of [['PNG', 'exportPng'], ['GIF', 'exportGif'], ['Video', 'exportVideo'], ['.frames', 'exportFrames'], ['Settings', 'exportJson']]) click('Export', `Export ${title}`, id);
   click('Export', 'Copy as text', 'copyText'); click('Export', 'Copy as ANSI', 'copyAnsi'); click('Export', 'Copy as HTML', 'copyHtml');
   click('Look', 'Randomize', 'randomize'); click('Look', 'Reset to default', 'reset');
