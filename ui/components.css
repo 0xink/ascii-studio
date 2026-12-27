@@ -167,6 +167,13 @@ select.btn:hover {
   border-color: currentColor;
 }
 
+/* View transition: no default cross-fade, the theme toggle animates the reveal itself. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
 /* needs-webgl2.js */
 .ui-needs {
   position: fixed;

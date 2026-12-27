@@ -1,5 +1,4 @@
 @import url('../ui/tokens.css');
-@import url('../ui/effects.css');
 @import url('../ui/components.css');
 :root {
   font: 13px/1.4 var(--mono);
