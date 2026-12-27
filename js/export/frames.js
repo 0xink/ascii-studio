@@ -11,9 +11,13 @@ function cellChar(atlas, g) {
   return String.fromCodePoint(cp);
 }
 
-/** One frame as text. ansi: 24-bit SGR codes, emitted only when the colour changes. */
-export function gridToText(grid, atlas, { ansi = false, withBg = false } = {}) {
+/**
+ * One frame as text. ansi: 24-bit SGR codes, emitted only when the colour changes. They include
+ * the background where it is part of the picture, or everywhere with `paper`.
+ */
+export function gridToText(grid, atlas, { ansi = false, paper = false } = {}) {
   const { cols, rows, glyph, fg, bg } = grid;
+  const withBg = paper || grid.cellBg;
   const lines = [];
   for (let y = 0; y < rows; y++) {
     let line = '';
@@ -38,7 +42,7 @@ export function gridToText(grid, atlas, { ansi = false, withBg = false } = {}) {
 }
 
 export function gridToHTML(grid, atlas, s) {
-  const { cols, rows, glyph, fg } = grid;
+  const { cols, rows, glyph, fg, bg, cellBg } = grid;
   const entities = { '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' };
   const escape = (c) => entities[c] ?? c;
   const font = `font-family:${s.font},monospace;line-height:1;font-size:12px`;
@@ -49,11 +53,13 @@ export function gridToHTML(grid, atlas, s) {
     let last = null;
     for (let x = 0; x < cols; x++) {
       const i = y * cols + x;
-      const col = `rgb(${fg[i * 4]},${fg[i * 4 + 1]},${fg[i * 4 + 2]})`;
-      if (col !== last) {
+      const rgb = (from) => `rgb(${from[i * 4]},${from[i * 4 + 1]},${from[i * 4 + 2]})`;
+      let colours = `color:${rgb(fg)}`;
+      if (cellBg && bg[i * 4 + 3]) colours += `;background:${rgb(bg)}`;
+      if (colours !== last) {
         if (last) html += '</span>';
-        html += `<span style="color:${col}">`;
-        last = col;
+        html += `<span style="${colours}">`;
+        last = colours;
       }
       html += escape(cellChar(atlas, glyph[i]));
     }

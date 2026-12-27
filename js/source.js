@@ -130,7 +130,8 @@ export class Source {
     t.src = this.video.src;
     await new Promise((res, rej) => {
       t.onloadeddata = res;
-      t.onerror = rej;
+      t.onerror = () =>
+        rej(new Error('Could not decode the second copy of the video for the loop crossfade'));
     });
     this._tail = t;
     return t;

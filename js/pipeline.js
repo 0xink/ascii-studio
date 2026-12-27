@@ -85,6 +85,36 @@ export function drawScaled(ctx, src, [sx, sy, sw, sh], dx, dy, dw, dh, scratch) 
   ctx.drawImage(cur, cx, cy, cw, ch, dx, dy, dw, dh);
 }
 
+/**
+ * Colours the backgrounds the mode left open. `grid.cellBg` then says whether the backgrounds
+ * are part of the picture, so the text exports know to keep them.
+ */
+export function fillBackground(grid, s) {
+  const [r, g, b] = hexToRgb(s.bg);
+  const { fg, bg } = grid;
+  grid.cellBg = s.bgMode === 'cell';
+  for (let o = 0; o < bg.length; o += 4) {
+    if (bg[o + 3] === 255) {
+      grid.cellBg = true;
+      continue;
+    }
+    if (s.bgMode === 'solid') {
+      bg[o] = r;
+      bg[o + 1] = g;
+      bg[o + 2] = b;
+      bg[o + 3] = 255;
+    } else if (s.bgMode === 'cell') {
+      const k = s.bgDim;
+      bg[o] = fg[o] * k;
+      bg[o + 1] = fg[o + 1] * k;
+      bg[o + 2] = fg[o + 2] * k;
+      bg[o + 3] = 255;
+    } else {
+      bg[o + 3] = 0;
+    }
+  }
+}
+
 export class Pipeline {
   constructor() {
     this.sample = document.createElement('canvas');
@@ -174,26 +204,7 @@ export class Pipeline {
       state: this.modeState,
     });
 
-    // background stage for cells the mode didn't give a bg colour
-    const bgc = hexToRgb(s.bg);
-    for (let i = 0; i < n; i++) {
-      const o = i * 4;
-      if (grid.bg[o + 3] === 255) continue;
-      if (s.bgMode === 'solid') {
-        grid.bg[o] = bgc[0];
-        grid.bg[o + 1] = bgc[1];
-        grid.bg[o + 2] = bgc[2];
-        grid.bg[o + 3] = 255;
-      } else if (s.bgMode === 'cell') {
-        const k = s.bgDim;
-        grid.bg[o] = grid.fg[o] * k;
-        grid.bg[o + 1] = grid.fg[o + 1] * k;
-        grid.bg[o + 2] = grid.fg[o + 2] * k;
-        grid.bg[o + 3] = 255;
-      } else {
-        grid.bg[o + 3] = 0;
-      }
-    }
+    fillBackground(grid, s);
     const t3 = performance.now();
     this.timings = { sample: t1 - t0, filter: t2 - t1, mode: t3 - t2 };
     return { grid, atlas, shape: mode.shape, animated: !!mode.animated, layout: lay };

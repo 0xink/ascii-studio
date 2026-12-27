@@ -375,8 +375,9 @@ export const SCHEMA = [
         show: is('mode', 'quadrant'),
       },
       {
+        // named when only braille used it, and saved settings still hold it under this name
         key: 'brailleBias',
-        label: 'Dot threshold',
+        label: 'Dot bias',
         type: 'range',
         min: -0.5,
         max: 0.5,

@@ -1,6 +1,7 @@
 // The Export menu: PNG, text, .frames, GIF and video.
 import { Source } from './source.js';
 import { gridToText, gridToHTML, FramesWriter } from './export/frames.js';
+import { planFrames, fadeAt, slotsDue } from './export/timing.js';
 import { canvasToPng } from './export/png.js';
 import { drawDemo } from './demo.js';
 import { $, toast, download } from './dom.js';
@@ -24,8 +25,7 @@ export function initExports({
   /** One frame as plain text, or with ANSI colour codes. */
   function frameText({ grid, atlas }, ansi) {
     // the light theme draws in dark ink, which needs its white paper along to stay readable
-    const withBg = ansi && (settings.bgMode === 'cell' || view() !== settings);
-    return gridToText(grid, atlas, { ansi, withBg });
+    return gridToText(grid, atlas, { ansi, paper: view() !== settings });
   }
 
   // inert as well as covered, or Tab would still reach the controls behind the dialog
@@ -64,21 +64,18 @@ export function initExports({
     try {
       const isVideo = src.kind === 'video';
       const seconds = isVideo ? src.duration : settings.liveSeconds;
-      const total = Math.max(1, Math.floor(seconds * fps + 1e-6));
-      // a loop drops its last frames and fades them into the first ones instead
-      const fade = isVideo
-        ? Math.min(Math.floor(total / 2), Math.round(settings.loopFade * fps))
-        : 0;
-      const count = total - fade;
-      const tail = fade ? await src.tailVideo() : null;
+      const plan = planFrames(seconds, fps, isVideo ? settings.loopFade : 0);
+      const { count } = plan;
+      const tail = plan.fade ? await src.tailVideo() : null;
       for (let k = 0, slots = 1; k < count; k += slots) {
         if (app.cancel) throw new Error('cancelled');
         let blend;
         if (src.kind === 'video') {
           await Source.seek(video, k / fps);
-          if (k < fade) {
-            await Source.seek(tail, (total - fade + k) / fps);
-            blend = { src: tail, alpha: 1 - k / fade };
+          const fade = fadeAt(k, plan);
+          if (fade) {
+            await Source.seek(tail, fade.frame / fps);
+            blend = { src: tail, alpha: fade.alpha };
           }
         } else if (src.kind === 'demo') {
           drawDemo(k / fps);
@@ -87,9 +84,7 @@ export function initExports({
           recordingFrom ??= performance.now();
           const wait = recordingFrom + (k * 1000) / fps - performance.now();
           await new Promise((resolve) => setTimeout(resolve, Math.max(0, wait)));
-          // the picture taken now stands for every frame time that has passed
-          const due = Math.floor(((performance.now() - recordingFrom) * fps) / 1000) + 1;
-          slots = Math.max(1, Math.min(count, due) - k);
+          slots = slotsDue(k, count, performance.now() - recordingFrom, fps);
         }
         await sink(processNow(blend), k / fps, slots);
         if (src.kind === 'webcam' || k % 2 === 0 || k === count - 1) {

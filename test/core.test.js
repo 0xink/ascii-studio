@@ -6,12 +6,15 @@ import { DEFAULTS, START, RAMPS, CONTROLS, sanitize } from '../js/state.js';
 import { quantize } from '../js/dither.js';
 import { hexToRgb, rgbToHex, oklab, luma } from '../js/color.js';
 import { boxBlur } from '../js/preprocess.js';
-import { layout, drawScaled } from '../js/pipeline.js';
+import { layout, drawScaled, fillBackground } from '../js/pipeline.js';
 import { FramesWriter } from '../js/export/frames.js';
 import { BUILTIN, resolvePreset, diff, saveUserPreset, parseSettings } from '../js/presets.js';
 import ramp from '../js/modes/ramp.js';
 import { modes } from '../js/modes/index.js';
 import { gridToText, gridToHTML } from '../js/export/frames.js';
+import { planFrames, fadeAt, slotsDue } from '../js/export/timing.js';
+import { GifWriter } from '../js/export/gif.js';
+import { Source } from '../js/source.js';
 import { shortcut } from '../js/keys.js';
 
 test('sanitize fills in defaults and ignores unknown keys', () => {
@@ -230,7 +233,7 @@ function litQuarters(colorMode, brailleBias) {
   return grid.glyph[0].toString(2).replaceAll('0', '').length;
 }
 
-test('a higher dot threshold lights more of each block, in colour as in one colour', () => {
+test('a higher dot bias lights more of each block, in colour as in one colour', () => {
   for (const colorMode of ['mono', 'original']) {
     assert.ok(litQuarters(colorMode, 0.4) > litQuarters(colorMode, 0), colorMode);
   }
@@ -270,7 +273,7 @@ test('every mode draws black and white differently, with its own characters', (t
   }
 });
 
-test('dithering and the dot threshold are offered exactly where they change the picture', (t) => {
+test('dithering and the dot bias are offered exactly where they change the picture', (t) => {
   t.mock.method(Math, 'random', () => 0.5);
   // the shades fall between the levels a mode rounds to, so there is something to dither
   const gradient = (x, width) => (x + 0.4) / width;
@@ -313,4 +316,167 @@ test('a .frames file repeats a picture for every frame time it lasts', async () 
   writer.add('b');
   assert.equal(writer.count, 4);
   assert.equal(await writer.blob().text(), 'ASCIIWALL 24\na\n\f\na\n\f\na\n\f\nb\n');
+});
+
+// one cell whose upper half is brighter than its lower half, in greys
+function twoTone(mode, settings) {
+  const s = { ...DEFAULTS, colorMode: 'original', bg: '#010203', ...settings };
+  const shades = new Float32Array([0.8, 0.8, 0.2, 0.2]);
+  const [sx, sy] = mode.sub(s);
+  const pixels = sx === 1 ? shades.filter((_, i) => i % 2) : shades;
+  const chars = mode.charset(s);
+  const grid = emptyGrid(1, 1);
+  const textAtlas = { cps: chars, index: new Map(chars.map((c, i) => [c, i])) };
+  mode.render({
+    img: { R: pixels, G: pixels, B: pixels, L: pixels, w: sx, h: sy },
+    cols: 1,
+    rows: 1,
+    sx,
+    sy,
+    s,
+    grid,
+    state: {},
+    atlas: textAtlas,
+    colorize: (r, g, b, t, x, y, out, i) => out.set([r * 255, g * 255, b * 255], i),
+  });
+  fillBackground(grid, s);
+  return {
+    ansi: gridToText(grid, textAtlas, { ansi: true }),
+    html: gridToHTML(grid, textAtlas, s),
+  };
+}
+
+test('ANSI and HTML keep the backgrounds that are half of a block picture', () => {
+  for (const name of ['halfblock', 'quadrant']) {
+    for (const bgMode of ['solid', 'transparent']) {
+      const { ansi, html } = twoTone(modes[name], { bgMode });
+      const label = `${name} on ${bgMode}`;
+      assert.equal(ansi, '\x1b[38;2;204;204;204;48;2;51;51;51m▀\x1b[0m', label);
+      assert.match(html, /color:rgb\(204,204,204\);background:rgb\(51,51,51\)">▀</, label);
+    }
+  }
+});
+
+test('ANSI and HTML leave out a background that is the same everywhere', () => {
+  // in one colour the bright half is drawn and the rest is just the page
+  for (const bgMode of ['solid', 'transparent']) {
+    const { ansi, html } = twoTone(modes.halfblock, { colorMode: 'mono', bgMode });
+    assert.equal(ansi, '\x1b[38;2;255;255;255m▀\x1b[0m', bgMode);
+    assert.match(html, /<span style="color:rgb\(255,255,255\)">▀</, bgMode);
+  }
+});
+
+test('the dimmed cell background goes into ANSI and HTML', () => {
+  const { ansi, html } = twoTone(modes.halfblock, {
+    colorMode: 'mono',
+    bgMode: 'cell',
+    bgDim: 0.2,
+  });
+  assert.equal(ansi, '\x1b[38;2;255;255;255;48;2;51;51;51m▀\x1b[0m');
+  assert.match(html, /background:rgb\(51,51,51\)">▀</);
+});
+
+test('an export has one frame per frame time, less the ones the loop fade takes', () => {
+  assert.deepEqual(planFrames(5, 12), { total: 60, fade: 0, count: 60 });
+  assert.deepEqual(planFrames(2.05, 10), { total: 20, fade: 0, count: 20 });
+  // 0.58 * 50 computes to just under 29
+  assert.equal(planFrames(0.58, 50).count, 29);
+  assert.equal(planFrames(0, 30).count, 1);
+  assert.deepEqual(planFrames(10, 10, 1.5), { total: 100, fade: 15, count: 85 });
+  // a fade longer than half the clip would run out of frames to mix in
+  assert.deepEqual(planFrames(1, 10, 3), { total: 10, fade: 5, count: 5 });
+});
+
+test('a video without a known length is refused instead of exported for ever', () => {
+  assert.throws(() => planFrames(Infinity, 30), /how long it is/);
+});
+
+test('the loop fade starts on the frame after the last one and ends on its own frames', () => {
+  const plan = planFrames(10, 10, 0.4);
+  // the export ends on frame 95, so it has to start again on 96
+  assert.equal(plan.count, 96);
+  const fades = [0, 1, 2, 3, 4].map((k) => fadeAt(k, plan));
+  assert.deepEqual(fades, [
+    { frame: 96, alpha: 1 },
+    { frame: 97, alpha: 0.75 },
+    { frame: 98, alpha: 0.5 },
+    { frame: 99, alpha: 0.25 },
+    null,
+  ]);
+});
+
+test('a webcam picture lasts until the recording has caught up with the clock', () => {
+  // at 10 fps frame 3 is due after 300 ms
+  assert.equal(slotsDue(3, 50, 300, 10), 1);
+  assert.equal(slotsDue(3, 50, 399, 10), 1);
+  assert.equal(slotsDue(3, 50, 620, 10), 4);
+  // a timer may fire early, and the last picture must not run past the end
+  assert.equal(slotsDue(3, 50, 299, 10), 1);
+  assert.equal(slotsDue(48, 50, 9000, 10), 2);
+});
+
+// Stands in for the 2D canvas of the GIF writer: draws over what is there, as a browser does.
+function fakeCanvas() {
+  const canvas = { width: 0, height: 0 };
+  let pixels;
+  const at = (i) => pixels.subarray(i * 4, i * 4 + 4);
+  const context = {
+    fillRect() {
+      for (let i = 0; i < canvas.width * canvas.height; i++) at(i).set([0, 0, 0, 255]);
+    },
+    drawImage(source) {
+      source.forEach((colour, i) => colour && at(i).set(colour));
+    },
+    getImageData: () => ({ data: pixels }),
+  };
+  canvas.getContext = () => {
+    pixels = new Uint8ClampedArray(canvas.width * canvas.height * 4);
+    return context;
+  };
+  return { canvas, shown: () => Array.from(pixels) };
+}
+
+test('a GIF frame does not show the one before through its transparent parts', (t) => {
+  const { canvas, shown } = fakeCanvas();
+  globalThis.document = { createElement: () => canvas };
+  t.after(() => delete globalThis.document);
+  const white = [255, 255, 255, 255];
+  const black = [0, 0, 0, 255];
+  const writer = new GifWriter(2, 1, 10);
+  writer.add([white, null]);
+  assert.deepEqual(shown(), [...white, ...black]);
+  writer.add([null, white]);
+  assert.deepEqual(shown(), [...black, ...white]);
+});
+
+/** The delay of every frame of a GIF, in hundredths of a second. */
+function gifDelays(bytes) {
+  const delays = [];
+  for (let i = 0; i < bytes.length - 7; i++) {
+    // a graphic control extension: 21 F9 04, flags, then the delay
+    const found = bytes[i] === 0x21 && bytes[i + 1] === 0xf9 && bytes[i + 2] === 4;
+    if (found) delays.push(bytes[i + 4] + bytes[i + 5] * 256);
+  }
+  return delays;
+}
+
+test('a GIF plays at the fps it was made for, long pictures included', async (t) => {
+  globalThis.document = { createElement: () => fakeCanvas().canvas };
+  t.after(() => delete globalThis.document);
+  const record = async (fps, slots) => {
+    const writer = new GifWriter(2, 1, fps);
+    for (const lasting of slots) writer.add([], lasting);
+    return gifDelays(new Uint8Array(await writer.blob().arrayBuffer()));
+  };
+  assert.deepEqual(await record(12, [1, 1, 1, 1, 1, 1]), [8, 9, 8, 8, 9, 8]);
+  assert.deepEqual(await record(30, [1, 1, 1, 3]), [3, 4, 3, 10]);
+});
+
+test('a crossfade video that does not load says so', async (t) => {
+  const video = {};
+  globalThis.document = { createElement: () => video };
+  t.after(() => delete globalThis.document);
+  const loading = new Source({ src: 'blob:clip' }).tailVideo();
+  video.onerror({ type: 'error' });
+  await assert.rejects(loading, /second copy of the video/);
 });

@@ -78,7 +78,6 @@ export class SettingsUI {
         input.setAttribute('list', dl.id);
       }
       input.addEventListener('change', () => emit(input.value));
-      input.addEventListener('keydown', (e) => e.stopPropagation());
       row.append(input);
     }
     this.rows.set(c.key, { row, input, out, c });
